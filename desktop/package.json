@@ -9,7 +9,8 @@
     "start": "electron .",
     "pack": "electron-builder --win dir --x64 --publish never",
     "portable": "electron-builder --win portable --x64 --publish never",
-    "installer": "electron-builder --win nsis --x64 --publish never"
+    "installer": "electron-builder --win nsis --x64 --publish never",
+    "bundle": "electron-builder --win portable nsis --x64 --publish never"
   },
   "devDependencies": {
     "electron": "44.5.1",

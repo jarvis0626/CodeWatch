@@ -15,14 +15,20 @@ Durable replay and native vendor hooks remain separate work.
 
 ## Run the app
 
-Download the executable from the [V1.0 GitHub release](https://github.com/jarvis0626/CodeWatch/releases/tag/V1.0),
-or build `dist/windows/CodeWatch-1.0.0-x64-portable.exe` locally. Copy it to a Windows x64
-machine and double-click it. Click **Choose folder** to start watching. Use
-**Connect your AI** for MCP configuration and reporting instructions.
+Get the [V1.0 downloads](https://github.com/jarvis0626/CodeWatch/releases/tag/V1.0):
 
-No installation or administrator rights are required. End users do not need
-Python, Node, git or Docker. Internet access is required for the developer build,
-not ordinary local file observation. The executable unpacks Electron to a temporary
+| Download | Use it when |
+| --- | --- |
+| [Installer](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-x64-setup.exe) | You want a setup wizard, a Start menu entry, and an entry in Windows Settings > Apps for uninstalling. |
+| [Portable EXE](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-x64-portable.exe) | You want to keep one EXE in a folder and double-click it. |
+| [Combined ZIP](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-Windows-x64.zip) | You want both EXEs, `START-HERE.txt`, and checksums together. Extract it and choose one EXE. |
+
+Both packages contain the same v1.0.0 Windows x64 app. In the app, click
+**Choose folder** to start watching and **Connect your AI** for connection settings.
+
+The portable EXE needs no installer; the setup wizard defaults to installing for
+the current user. End users do not need Python, Node, git or Docker. Internet access
+is required for the developer build, not ordinary local file observation. The portable EXE unpacks Electron to a temporary
 directory and copies its headless helper into `%APPDATA%/CodeWatch/bin`.
 This is one file to distribute, with runtime files created automatically at launch.
 
@@ -71,12 +77,64 @@ the helper:
 npm.cmd --prefix desktop start
 ```
 
-An optional `-Installer` switch selects the NSIS setup target. An installer is
-unnecessary for running this app, and the optional setup target has not been
-locally tested. No build command publishes anything. The GitHub Actions workflow
-uploads an executable as a workflow artifact; it creates no public release.
+Use `-Installer` for the setup wizard only, or `-Both` to build the installer and
+portable EXE from the same bundled runtime and prepare all release downloads:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-windows.ps1 -Both
+```
+
+Individual build outputs use the package version, for example
+`dist/windows/CodeWatch-1.0.0-x64-setup.exe` and
+`dist/windows/CodeWatch-1.0.0-x64-portable.exe`. The `-Both` build also runs
+`scripts/package-release.ps1`, which prepares the release download names,
+combined ZIP, getting-started guide, and `SHA256SUMS.txt` under
+`dist/windows/release/`. The standalone checksum file covers both EXEs and the
+ZIP; the copy inside the ZIP covers the two EXEs.
+
+No local build command publishes anything. GitHub Actions builds both packages,
+verifies the app, and uploads the complete release folder as a workflow artifact.
+For 1.0.0 it recognizes the existing `V1.0` release and leaves its assets alone;
+updating that release's downloads is a separate publishing step. Other new
+versions are published only after the workflow checks pass.
 
 ## Verification
+
+### v1.0 installer, portable EXE, and combined ZIP
+
+On 2026-10-15, `scripts/build-windows.ps1 -Both -SkipDependencyInstall`
+built both packages from the same frontend and frozen helper. The following
+checks passed locally on Windows 11 x64:
+
+- The actual portable EXE passed authenticated startup, full/compact windows,
+  first-run preferences, actual file saves, connected steps, completion notices,
+  a native Windows toast, notification activation repair, and clean shutdown.
+- `scripts/verify-installer.ps1` extracted the NSIS x64 payload without installing
+  it on the host. All **96 files** matched the packaged app byte for byte. The
+  extracted `CodeWatch.exe` passed the same packaged smoke checks. This verifies
+  the installer contents and shipped app; an interactive install/uninstall cycle
+  was not run on the user's machine.
+- The installer, portable launcher, and inner app all contained the canonical
+  CodeWatch icon at 16/24/32/48/64/128/256 pixels.
+- The frozen helper passed the official MCP SDK handshake, all seven tools,
+  accepted reports, DPAPI credential protection, System32-only PATH, and clean quit.
+- The combined ZIP passed an archive integrity check. It contained both matching
+  EXEs, `START-HERE.txt`, and matching EXE checksums. The standalone checksum file
+  also verified the ZIP itself.
+- The three README GIFs were captured from the running dashboard with a disposable
+  example project and real file saves; all local README image/document links resolved.
+
+Re-run the package checks after building:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-windows.ps1
+node scripts/verify-windows-icons.cjs
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify-installer.ps1
+backend/.venv/Scripts/python.exe scripts/verify-packaged-mcp.py
+```
+
+Installer payload verification requires 7-Zip. Pass `-SevenZip` if its executable
+is outside PATH and `C:\Program Files\7-Zip`.
 
 ### Original desktop package: v0.2.0
 

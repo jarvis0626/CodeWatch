@@ -21,9 +21,9 @@ jobs:
           cache-dependency-path: |
             frontend/package-lock.json
             desktop/package-lock.json
-      - name: Build portable executable
+      - name: Build installer, portable executable and combined ZIP
         shell: pwsh
-        run: ./scripts/build-windows.ps1
+        run: ./scripts/build-windows.ps1 -Both
       - name: Backend and frontend checks
         shell: pwsh
         run: |
@@ -48,13 +48,19 @@ jobs:
       - name: Verify portable and inner executable icons
         shell: pwsh
         run: node scripts/verify-windows-icons.cjs
+      - name: Verify installer contents and extracted app
+        shell: pwsh
+        run: ./scripts/verify-installer.ps1
       - name: Frozen MCP protocol verification
         shell: pwsh
         run: backend/.venv/Scripts/python.exe scripts/verify-packaged-mcp.py
       - uses: actions/upload-artifact@v4
         with:
           name: CodeWatch-Windows-x64
-          path: dist/windows/*.exe
+          path: |
+            dist/windows/release/*.exe
+            dist/windows/release/*.zip
+            dist/windows/release/SHA256SUMS.txt
           if-no-files-found: error
 
   release:
@@ -69,7 +75,7 @@ jobs:
         with:
           name: CodeWatch-Windows-x64
           path: release-assets
-      - name: Publish verified portable executable for a new version
+      - name: Publish verified downloads for a new version
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -77,9 +83,10 @@ jobs:
           set -euo pipefail
           version=$(node -p "require('./desktop/package.json').version")
           tag="v$version"
+          if [ "$version" = "1.0.0" ]; then tag="V1.0"; fi
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists; keeping its assets unchanged."
             exit 0
           fi
-          gh release create "$tag" release-assets/*.exe --target "$GITHUB_SHA" \
+          gh release create "$tag" release-assets/* --target "$GITHUB_SHA" \
             --title "CodeWatch $tag" --generate-notes

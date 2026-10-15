@@ -1,105 +1,96 @@
-# CodeWatch
+# CodeWatch v1.0
 
-**Follow your coding agent’s progress without digging through its chat history.**
+**See what your AI coding assistant is working on, without scrolling through its chat.**
 
-CodeWatch runs beside your editor and turns the agent’s reports into a connected work flow. See the current task, inspect the files involved, and check progress from your phone while the work continues on your computer.
+CodeWatch is a Windows app that stays beside your editor. It shows the current task, the steps your assistant has reported, and the files being changed. You can keep a small view on top of your work or check progress from your phone.
 
-[Download for Windows](https://github.com/jarvis0626/CodeWatch/releases/latest) · [Connect your agent](docs/integrations.md) · [Phone setup](docs/phone-view.md) · [Run from source](docs/technical-reference.md#start-locally)
+## Download for Windows
 
-## See the work take shape
+Choose **one** option. The installer and portable EXE contain the same app, version **1.0.0**, for Windows x64.
 
-![CodeWatch showing planning, implementation, review, and completion, then opening a step’s file details](docs/media/work-flow.gif)
-
-*Animated walkthrough captured from the running app using scripted example agent reports and real file saves. The demo shows the reporting workflow, not an autonomous agent building an application.*
-
-Instead of scrolling back through a long coding conversation, keep the current work in view:
-
-| When you want to… | CodeWatch helps you… |
+| Download | Which one should I choose? |
 | --- | --- |
-| Know what the agent is working on | Follow concise step summaries and reported working files. |
-| Understand a change | Select a step to inspect associated files, observed saves, reported results, and known connections. |
-| Keep coding without switching windows | Pin the compact companion beside your editor. |
-| Check a long task while away from your desk | Open the read-only phone view and enable completion alerts. |
-| Understand how the project fits together | Browse folders and see which files import or use other files. |
+| **[Install CodeWatch](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-x64-setup.exe)** | **Recommended.** Run the setup wizard, then open CodeWatch from your Start menu. Uninstall it later through Windows Settings > Apps. |
+| **[Portable CodeWatch](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-x64-portable.exe)** | Keep the EXE in a folder and double-click it. No setup wizard is needed. The app creates its runtime files automatically when opened. |
+| **[Both downloads in one ZIP](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-Windows-x64.zip)** | Includes the installer, portable EXE, a short getting-started guide, and file checksums. Extract the ZIP, then choose one EXE. |
 
-**File changes are observed automatically. Step explanations and completion depend on the agent reporting them.** Connecting MCP alone does not capture every internal agent action or its private reasoning.
+No Python, Node, Docker, or model API key is needed to run CodeWatch. The Windows builds are unsigned, so Windows may show a security prompt. Quit any older CodeWatch instance from its tray menu before opening a new version; there is no automatic updater.
 
-## Keep the flow beside your editor
+[All v1 downloads](https://github.com/jarvis0626/CodeWatch/releases/tag/V1.0) | [Verify a download](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/SHA256SUMS.txt) | [Run from source](docs/technical-reference.md#start-locally)
 
-Use **Always on top** to switch to the compact companion. It keeps the work flow, latest report, and working file visible. Click a step for details; choose **Open full app** when you want the complete project map and event log.
+## Get started in a few minutes
 
-<img src="docs/codewatch-companion.png" alt="CodeWatch’s compact companion window with connected work steps" width="440">
+1. **Open CodeWatch.** Use the installer above, or double-click the portable EXE. A short first-run guide explains the controls; finishing or skipping it saves your choice.
+2. **Choose your project folder.** Keep working in your usual editor. Supported files you create, edit, or delete appear automatically.
+3. **Connect your coding assistant.** Open **Connect your AI** and copy the generated configuration into your coding tool's MCP settings. MCP is the connection that lets the assistant send progress updates to CodeWatch. Use the paths shown by **your own app**, not somebody else's screenshot. [Connection instructions](docs/integrations.md)
+4. **Start a task.** Tell your coding assistant: **"Use CodeWatch while working on this project."** Its reports become connected steps you can click to inspect.
+5. **Keep the view where you need it.** Choose **Always on top** for the small companion, or turn on **Phone view** and scan its QR code.
 
-Keep using your existing editor and MCP-capable coding agent. CodeWatch is a separate companion app; you do not need to move your development into it.
+You need a coding tool that supports MCP for task descriptions and completion reports. You can watch file changes without connecting an assistant. To look around first, open the app's **Demo** tab for a labelled example.
+
+## Follow the work, step by step
+
+See what your assistant says it is doing now and which steps it has finished. Click a step to see its files, saved changes, reported checks, and known file connections. Click the same step again to close its details.
+
+![A sample task moving from planning through implementation and checking to completion, then opening a step's file details](docs/media/work-flow.gif)
+
+*Captured from the running app using a sample project, scripted example reports, and real file saves. This is a walkthrough, not an autonomous agent building an application.*
+
+## Keep a small view beside your editor
+
+**Always on top** opens the compact companion. It keeps the work flow, latest report, and working file in view while you use another window. Choose **Open full app** to return to the complete dashboard.
+
+<img src="docs/codewatch-companion.png" alt="CodeWatch's compact companion with connected steps and the current file" width="440">
+
+## See which files connect
+
+The **Project map** groups your project into folders. Search for a file, open its connections, and see which local files it uses or which files use it. Turn on the connection diagram when you want a flowchart for the selected file.
+
+![Opening a sample file in the project map and showing its import connections as a diagram](docs/media/file-connections.gif)
+
+*Connections come from supported local imports or explicit assistant reports. They help explain the code; they are not a recording of the running program.*
+
+## Choose simple or detailed updates
+
+Open **Connect your AI** and choose a reporting mode:
+
+- **Light:** key milestones, important blockers, and the final result. This is the default.
+- **Detailed:** more steps, command and test reports, and reported file relationships.
+
+![Switching between Light and Detailed reporting in the running app](docs/media/reporting-modes.gif)
+
+The app remembers your choice. Your assistant receives the selected guidance on its next CodeWatch tool call. File watching and completion alerts are available in both modes. Light asks for fewer reports; it does not guarantee a particular reduction in model usage.
 
 ## Check progress from your phone
 
-Enable **Phone view**, scan the QR code, and follow the same project from another Wi-Fi network or mobile data. The phone view is read-only: it cannot run commands or send the agent another prompt.
+Turn on **Phone view**, scan the QR code, and open the private pairing link. You can follow progress from another Wi-Fi network or mobile data, even away from the computer. The phone view is read-only: it cannot run commands or send another prompt to your assistant.
 
-<img src="docs/codewatch-phone.png" alt="Phone view showing work steps, observed file changes, and completion alert controls" width="320">
+<img src="docs/codewatch-phone.png" alt="The phone view showing work steps and completion alert controls" width="320">
 
-Enable **completion alerts** in the paired phone browser to request background notifications. Keep the PC awake, online, and running CodeWatch with sharing active. On iPhone/iPad, use the Home Screen installation described in the [phone guide](docs/phone-view.md).
+Keep the PC awake, online, and running CodeWatch with sharing active. A sharing link expires after eight hours; stopping sharing, quitting the app, or switching projects also ends it. A new sharing link needs new phone pairing and notification setup.
 
-Sharing links are temporary and expire after eight hours. Restarting sharing requires a new link and alert setup. Browser permissions and OS notification settings affect delivery. “Work reported complete” means the agent reported completion; it does not certify that every test passed.
+## Get a notification when work is reported complete
 
-## Choose how much the agent reports
+Fresh completion reports show a notice inside CodeWatch and a Windows notification. Clicking the Windows notification opens the full app.
 
-**Light** is the default in the current source version. It asks for major milestones, important blockers, and final completion. **Detailed** keeps step-by-step reports, command/test outcomes, and reported file relationships.
+For phone notifications, tap **Enable completion alerts** in the paired phone view and allow notifications. Supported browsers can deliver these alerts with the view closed or the screen locked. On iPhone/iPad, add the view to your Home Screen, open that installed view, pair it if prompted, then enable alerts there. Browser permissions and phone settings affect delivery; the PC and sharing session must stay online. [Phone setup and troubleshooting](docs/phone-view.md)
 
-![Switching between saved Light and Detailed modes in CodeWatch](docs/media/reporting-modes.gif)
+**"Work reported complete" means your assistant reported that it finished.** It does not certify that every test passed. Tests and commands reported by the assistant are labelled separately from results captured through CodeWatch's command wrapper.
 
-Both modes keep automatic file watching and completion notifications. Light asks for fewer MCP reporting calls; it does not guarantee a particular reduction in tokens or subscription usage.
+## What CodeWatch does with your project
 
-Connect MCP once, then select **Light** or **Detailed** in **Connect your AI**. The desktop app remembers your choice. Your connected agent receives the selected guidance on its next CodeWatch tool call—no instruction text to copy and no mode-specific configuration to replace.
+CodeWatch watches supported files in the local folder you choose. It does not execute your project just because you select it. File observation and the dashboard do not call an AI model; progress reports use your existing coding assistant.
 
-[Reporting mode setup](docs/integrations.md#light-and-detailed-reporting)
+CodeWatch does not read your assistant's private reasoning or automatically turn every chat message into a step. Task explanations and completion depend on the assistant sending reports. Session history is held in memory and is lost when the backend restarts. The app currently watches one local project at a time; remote/cloud workspace observation and native IDE interception are not included.
 
-## Get started
+## Help and developer information
 
-### Windows desktop
-
-1. Download the [latest Windows portable executable](https://github.com/jarvis0626/CodeWatch/releases/latest).
-2. Open it and choose your project folder.
-3. Open **Connect your AI**, add the generated configuration to your MCP-capable coding tool, then start a task with CodeWatch enabled.
-4. Start your task. Pin the companion or enable phone viewing as needed.
-
-The portable app includes its runtime: no Python, Node, Docker, or model API key is required. The Windows build is unsigned. Quit an older instance before opening a new version; there is no automatic updater.
-
-**Version:** v1.0.0. Download the Windows EXE from the existing
-[V1.0 release](https://github.com/jarvis0626/CodeWatch/releases/tag/V1.0).
-
-Copy MCP paths from **your own app**. After upgrading, refresh the configuration if the bundled helper path changes. Session history is currently held in memory and does not survive restarting the backend.
-
-### Try it or run from source
-
-The **Demo** tab provides a clearly labelled simulated workflow without attaching a real project. For a source installation, see [Windows, macOS, and Linux instructions](docs/technical-reference.md#start-locally).
-
-## What you are looking at
-
-CodeWatch keeps three sources of information distinct:
-
-| Source | What it establishes |
+| Guide | What it covers |
 | --- | --- |
-| File watcher | A supported file was created, modified, or deleted; supported static imports were discovered. |
-| Agent report | The agent described a task, connection, command, test result, or completion. |
-| Explicit command wrapper | A command actually ran through the wrapper, with its output and exit code; fresh JUnit results can be captured. |
-
-A saved file does not prove who edited it. An import graph is not a runtime trace. Agent-reported results are labelled separately from captured evidence.
-
-The app does not yet provide native IDE interception, a marketplace extension, remote/cloud workspace observation, durable history, or multiple simultaneous project tabs. [Coverage and limitations](docs/technical-reference.md#scanner-coverage-and-limits).
-
-## Technical details
-
-The backend uses Python/FastAPI for bounded file watching, event validation, and session state. The React interface presents the work flow and project map. A local MCP bridge accepts agent reports, while the Electron desktop package supplies window, tray, and phone-sharing controls.
-
-File observation and rendering do not call a model. Agent-written MCP reports use the connected coding agent. Optional phone sharing uses a separate paired, read-only viewer through a temporary Cloudflare tunnel; the desktop API stays local.
-
-| Documentation | What you will find |
-| --- | --- |
-| [Technical reference](docs/technical-reference.md) | Source setup, MCP tools, API routes, event schema, scanner limits, architecture, and test commands. |
-| [Integration guide](docs/integrations.md) | Agent configuration, Light/Detailed modes, and connection troubleshooting. |
-| [Work flow guide](docs/work-flow.md) | Step cards, evidence, and the compact companion. |
-| [Project map guide](docs/project-map.md) | Folders, imports, and agent-reported connections. |
-| [Phone view guide](docs/phone-view.md) | Pairing, privacy, notifications, expiration, and network requirements. |
-| [Windows packaging](docs/windows-packaging.md) | Build commands, packaged verification, and platform limitations. |
-| [Demo media](docs/media/README.md) | How the README animations were captured. |
+| [Connect your assistant](docs/integrations.md) | MCP setup, Light/Detailed reporting, and connection troubleshooting. |
+| [Work flow](docs/work-flow.md) | Step cards, file changes, results, and the compact companion. |
+| [Project map](docs/project-map.md) | Folders, imports, and file connections. |
+| [Phone view](docs/phone-view.md) | Pairing, background alerts, expiration, and network requirements. |
+| [Windows packages](docs/windows-packaging.md) | Building the installer, portable EXE, and combined ZIP. |
+| [Technical reference](docs/technical-reference.md) | Source setup on Windows, macOS, and Linux; API, scanner coverage, and test commands. |
+| [README recordings](docs/media/README.md) | How the GIF walkthroughs were captured. |

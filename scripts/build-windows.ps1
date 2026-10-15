@@ -1,4 +1,4 @@
-param([switch]$Installer, [switch]$SkipDependencyInstall)
+param([switch]$Installer, [switch]$Both, [switch]$SkipDependencyInstall)
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
 $taskSigningBefore = $env:CSC_IDENTITY_AUTO_DISCOVERY
@@ -30,9 +30,13 @@ try {
     # Local artifacts only; packaging must never publish a release.
     $env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
     $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = '5'
-    $taskTarget = if ($Installer) { 'installer' } else { 'portable' }
+    $taskTarget = if ($Both) { 'bundle' } elseif ($Installer) { 'installer' } else { 'portable' }
     & npm.cmd --prefix desktop run $taskTarget
     if ($LASTEXITCODE -ne 0) { throw 'Windows packaging failed.' }
+    if ($Both) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1
+        if ($LASTEXITCODE -ne 0) { throw 'Preparing the release downloads failed.' }
+    }
     Get-ChildItem -LiteralPath (Join-Path $taskRoot 'dist/windows') -Filter '*.exe' |
         Select-Object FullName, Length
 }
