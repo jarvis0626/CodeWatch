@@ -28,6 +28,9 @@ def is_activity_event(event: dict) -> bool:
 
 class ProjectSession:
     def __init__(self, root: Path, agent_name: str, publish):
+        # Imported here because the queue shares this module's clock helper.
+        from backend.observer.prompts import PromptQueue
+
         self.root = root
         self.agent_name = agent_name
         self.run_id = f"watch_{uuid4().hex}"
@@ -48,6 +51,10 @@ class ProjectSession:
         self.warnings: list[str] = []
         self.active_paths: set[str] = set()
         self.publish = publish
+        self.prompts = PromptQueue(self.publish_prompts)
+
+    def publish_prompts(self):
+        self.publish({"kind": "prompts", "runId": self.run_id, "prompts": self.prompts.state()})
 
     def info(self) -> dict:
         return {
@@ -74,6 +81,7 @@ class ProjectSession:
                 [*self.retained.values(), *self.stage_history], key=lambda e: e["sequence"]
             ),
             "graph": {"nodes": list(self.nodes.values()), "edges": list(self.edges.values())},
+            "prompts": self.prompts.state(),
         }
 
     def emit(

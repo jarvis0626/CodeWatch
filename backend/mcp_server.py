@@ -10,13 +10,15 @@ import argparse
 import os
 from pathlib import Path
 import sys
+from time import monotonic
 from typing import Annotated, Any, Literal
 
 # Script entry points are launched with the IDE's project as cwd, not this repo.
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from mcp.server.fastmcp import FastMCP
+import anyio
+from mcp.server.fastmcp import Context, FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
@@ -39,7 +41,18 @@ REPORT_ANNOTATIONS = ToolAnnotations(
 )
 
 
-def create_mcp(server_url: str = DEFAULT_SERVER_URL, *, discovery_path: str | None = None) -> FastMCP:
+# Older saved configurations have no --wait-seconds and may allow only 30 seconds per call.
+DEFAULT_WAIT = 25
+PROMPT_NOTE = (
+    "The user typed these in the CodeWatch app for you. Treat them as the user's next messages. "
+    "Report codewatch_progress before starting new work; answer questions with codewatch_reply."
+)
+
+
+def create_mcp(
+    server_url: str = DEFAULT_SERVER_URL, *, discovery_path: str | None = None, wait_seconds: int = DEFAULT_WAIT
+) -> FastMCP:
+    wait_seconds = min(max(wait_seconds, 1), 3600)
     client = CodeWatchClient(server_url, discovery_path=discovery_path)
     instructions = AGENT_INSTRUCTIONS
     server = FastMCP("CodeWatch", instructions=instructions, log_level="WARNING")
@@ -58,6 +71,28 @@ def create_mcp(server_url: str = DEFAULT_SERVER_URL, *, discovery_path: str | No
                 last_mode = mode
         return result
 
+    def with_prompts(result, run_id, agent_name, *, finished=False):
+        """Hand over prompts the user sent meanwhile, or ask a finished agent to wait for one."""
+        waiting, minutes = result.pop("promptsWaiting", 0), result.pop("listenMinutes", 0)
+        if waiting:
+            try:
+                claimed = client.request("POST", "/api/agent/prompts/claim", {"runId": run_id, "agentName": agent_name})
+            except BridgeError:
+                return result  # the report itself was saved; the prompts stay queued for the next call
+            if claimed.get("prompts"):
+                result["userPrompts"] = claimed["prompts"]
+                result["userPromptsNote"] = PROMPT_NOTE
+                return result
+        if finished and minutes:
+            result["waitForPrompts"] = (
+                "The user may send more work from CodeWatch. Give your summary, then call "
+                "codewatch_wait_for_prompt and repeat it while keepListening is true."
+            )
+        return result
+
+    def report(path, payload, *, finished=False):
+        return with_prompts(request("POST", path, payload), payload["runId"], payload["agentName"], finished=finished)
+
     @server.tool(annotations=REPORT_ANNOTATIONS)
     def codewatch_watch_project(
         path: Annotated[str, Field(min_length=1, max_length=4096)],
@@ -68,7 +103,9 @@ def create_mcp(server_url: str = DEFAULT_SERVER_URL, *, discovery_path: str | No
         The same already-watched directory reuses its session. Choosing a different directory
         switches the dashboard's active project. The watcher reads files without modifying them.
         """
-        return {"session": request("POST", "/api/watch", {"path": path, "agentName": agent_name})}
+        session = request("POST", "/api/watch", {"path": path, "agentName": agent_name})
+        extra = with_prompts({"promptsWaiting": session.pop("promptsWaiting", 0)}, session.get("runId"), agent_name)
+        return {"session": session, **extra}
 
     @server.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     def codewatch_status() -> dict[str, Any]:
@@ -89,8 +126,7 @@ def create_mcp(server_url: str = DEFAULT_SERVER_URL, *, discovery_path: str | No
         Detailed reports meaningful steps and their outcomes.
         Describe concrete actions and connections, not hidden reasoning or unverified results.
         """
-        return request(
-            "POST",
+        return report(
             "/api/agent/progress",
             {
                 "runId": run_id,
@@ -124,7 +160,7 @@ def create_mcp(server_url: str = DEFAULT_SERVER_URL, *, discovery_path: str | No
         }
         if description is not None:
             payload["description"] = description
-        return request("POST", "/api/agent/relationship", payload)
+        return report("/api/agent/relationship", payload)
 
     @server.tool(annotations=REPORT_ANNOTATIONS)
     def codewatch_test(
@@ -152,7 +188,7 @@ def create_mcp(server_url: str = DEFAULT_SERVER_URL, *, discovery_path: str | No
             payload["path"] = path
         if details is not None:
             payload["details"] = details
-        return request("POST", "/api/agent/test", payload)
+        return report("/api/agent/test", payload)
 
     @server.tool(annotations=REPORT_ANNOTATIONS)
     def codewatch_command(
@@ -181,21 +217,69 @@ def create_mcp(server_url: str = DEFAULT_SERVER_URL, *, discovery_path: str | No
             payload["output"] = output
         if exit_code is not None:
             payload["exitCode"] = exit_code
-        return request("POST", "/api/agent/command", payload)
+        return report("/api/agent/command", payload)
 
     @server.tool(annotations=REPORT_ANNOTATIONS)
     def codewatch_complete(
         run_id: RunId, message: Message, agent_name: AgentName = "AI agent"
     ) -> dict[str, Any]:
         """Mark your requested task complete with an evidence-based summary; file watching continues."""
-        return request(
-            "POST",
+        return report(
             "/api/agent/complete",
             {
                 "runId": run_id,
                 "agentName": agent_name,
                 "message": message,
             },
+            finished=True,
+        )
+
+    @server.tool(annotations=REPORT_ANNOTATIONS)
+    async def codewatch_wait_for_prompt(
+        run_id: RunId, ctx: Context, agent_name: AgentName = "AI agent"
+    ) -> dict[str, Any]:
+        """Wait until the user sends you a prompt from the CodeWatch app, then return it.
+
+        Call this when you have no work left. userPrompts holds what the user typed: do it as if it
+        had been typed in your own chat. If it is empty and keepListening is true, call this again
+        without commenting. If keepListening is false, stop and end your turn.
+        """
+        started = monotonic()
+        body = {"runId": run_id, "agentName": agent_name}
+        while True:
+            left = wait_seconds - (monotonic() - started)
+            # Waiting runs on a thread so the client can still cancel this call or use other tools.
+            state = await anyio.to_thread.run_sync(
+                lambda: request("POST", "/api/agent/prompts/wait", {**body, "seconds": max(0, min(8, left))}),
+                abandon_on_cancel=True,
+            )
+            if state["ready"]:
+                # Taking the prompt is the last step, so an abandoned wait leaves it in the queue.
+                claimed = await anyio.to_thread.run_sync(
+                    lambda: client.request("POST", "/api/agent/prompts/claim", body)
+                )
+                if claimed["prompts"]:
+                    return {"userPrompts": claimed["prompts"], "userPromptsNote": PROMPT_NOTE, "keepListening": True}
+            if not state["keepListening"] or monotonic() - started >= wait_seconds:
+                return {"userPrompts": [], "keepListening": state["keepListening"]}
+            await ctx.report_progress(monotonic() - started, wait_seconds, "Waiting for a prompt from CodeWatch")
+
+    @server.tool(annotations=REPORT_ANNOTATIONS)
+    def codewatch_reply(
+        run_id: RunId,
+        prompt_id: Annotated[str, Field(min_length=1, max_length=100)],
+        message: Message,
+        agent_name: AgentName = "AI agent",
+    ) -> dict[str, Any]:
+        """Answer a prompt the user sent from CodeWatch; the answer appears under it in the app.
+
+        Use the id from userPrompts. codewatch_complete answers all open prompts with its summary,
+        so use this for questions, or when one of several prompts is finished.
+        """
+        return report(
+            "/api/agent/prompts/reply",
+            {"runId": run_id, "agentName": agent_name, "promptId": prompt_id, "message": message},
+            finished=True,
         )
 
     @server.resource("codewatch://instructions")
@@ -218,9 +302,11 @@ def main() -> None:
         default=os.environ.get("CODEWATCH_SERVER_URL", DEFAULT_SERVER_URL),
         help="Local CodeWatch HTTP origin (default: http://127.0.0.1:8000)",
     )
+    parser.add_argument("--wait-seconds", type=int, default=DEFAULT_WAIT,
+        help="Longest single wait for a prompt; keep it below your client's tool timeout")
     args = parser.parse_args()
     try:
-        server = create_mcp(args.server_url)
+        server = create_mcp(args.server_url, wait_seconds=args.wait_seconds)
     except ValueError as exc:
         parser.error(str(exc))
     server.run(transport="stdio")

@@ -70,14 +70,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="CodeWatch packaged helper")
     parser.add_argument("action", choices=["serve", "mcp"])
     parser.add_argument("--discovery", type=Path, required=True)
+    parser.add_argument("--wait-seconds", type=int, default=25)
     args = parser.parse_args()
     if args.action == "serve":
         serve(args.discovery)
     else:
-        run_mcp(args.discovery)
+        run_mcp(args.discovery, args.wait_seconds)
 
 
-def run_mcp(discovery: Path) -> None:
+def run_mcp(discovery: Path, wait_seconds: int = 25) -> None:
     from backend.mcp_server import create_mcp
 
     # The SDK creates UTF-8 wrappers whose destruction closes their binary streams.
@@ -90,7 +91,7 @@ def run_mcp(discovery: Path) -> None:
             duplicates.append(io.TextIOWrapper(os.fdopen(os.dup(stream.fileno()), mode), encoding="utf-8"))
         sys.stdin, sys.stdout = duplicates
         # Resolve the current endpoint on each request, including after desktop restarts.
-        create_mcp(discovery_path=str(discovery)).run(transport="stdio")
+        create_mcp(discovery_path=str(discovery), wait_seconds=wait_seconds).run(transport="stdio")
     finally:
         sys.stdin, sys.stdout = originals
         for stream in duplicates:

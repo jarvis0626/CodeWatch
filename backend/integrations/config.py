@@ -55,6 +55,10 @@ The user chooses Light or Detailed in CodeWatch. Light is the default until disc
 Use short major-milestone updates in Light; Detailed includes step, command and test reports.
 Always report actual task completion with codewatch_complete. Begin a new task with progress.
 Optional codewatch_relationship reports describe known file connections.
+The user can also send you prompts from the CodeWatch app. They arrive as userPrompts in tool
+responses and count as the user's own messages: fold them into the current task, or start them
+next. Answer a question with codewatch_reply. When a response sets waitForPrompts, finish your
+summary, then call codewatch_wait_for_prompt and repeat it for as long as keepListening is true.
 Reporting tools do not execute anything. Never invent results or expose secrets or reasoning.
 File changes are automatic. If disconnected, continue the task and mention it once.
 """
@@ -64,6 +68,10 @@ def reporting_instructions(mode: ReportingMode = "light") -> str:
     if mode not in {"light", "detailed"}:
         raise ValueError("Reporting mode must be light or detailed")
     return LIGHT_INSTRUCTIONS if mode == "light" else DETAILED_INSTRUCTIONS
+
+
+SHORT_WAIT = 50
+LONG_WAIT = 270
 
 
 def integration_config(
@@ -76,18 +84,24 @@ def integration_config(
     args = (["mcp", "--discovery", discovery_path] if discovery_path
             else [str(bridge_path), "--server-url", endpoint])
     command = str(python_executable)
+    # Each waiting call must end before the client gives up on it. Most clients allow 60 seconds and
+    # cannot be changed from here; Codex and Claude Code let their configuration allow longer.
+    # Longer waits mean fewer calls, so an idle agent uses less of the user's allowance.
+    long_args = [*args, "--wait-seconds", str(LONG_WAIT)]
+    args = [*args, "--wait-seconds", str(SHORT_WAIT)]
     # JSON basic strings are valid TOML basic strings, including Windows backslashes.
     codex_config = (
         "[mcp_servers.codewatch]\n"
         f"command = {json.dumps(command, ensure_ascii=False)}\n"
-        f"args = {json.dumps(args, ensure_ascii=False)}\n"
+        f"args = {json.dumps(long_args, ensure_ascii=False)}\n"
         "startup_timeout_sec = 20\n"
-        "tool_timeout_sec = 30\n"
-
+        f"tool_timeout_sec = {LONG_WAIT + 30}\n"
     )
     return {
         "mcpConfig": {"mcpServers": {"codewatch": {"command": command, "args": args}}},
         "codexConfig": codex_config,
+        "claudeConfig": {"mcpServers": {"codewatch": {
+            "command": command, "args": long_args, "timeout": (LONG_WAIT + 30) * 1000}}},
         "instructions": instructions,
         "reportingMode": reporting_mode,
         "endpoint": endpoint,

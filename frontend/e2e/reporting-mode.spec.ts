@@ -10,10 +10,10 @@ test('mode is saved in the app without showing instructions or changing MCP conf
   await expect(mode).toHaveValue('light');
   await expect(snippet).toContainText('mcpServers');
   const config = await snippet.innerText();
-  await expect(format.locator('option')).toHaveCount(2);
+  await expect(format.locator('option')).toHaveCount(3);
   await expect(page.getByRole('option', { name: 'Agent instructions' })).toHaveCount(0);
   await mode.selectOption('detailed');
-  await expect(page.getByRole('status')).toContainText('Saved.');
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
   await expect(mode).toHaveValue('detailed');
   await expect(snippet).toHaveText(config);
   await page.reload();

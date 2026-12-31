@@ -53,7 +53,9 @@ refresh/reconnect the server. Google's documented custom-server format uses
       "args": [
         "D:/Projects/CodeWatch/backend/mcp_server.py",
         "--server-url",
-        "http://127.0.0.1:8000"
+        "http://127.0.0.1:8000",
+        "--wait-seconds",
+        "50"
       ]
     }
   }
@@ -68,9 +70,9 @@ project's `.codex/config.toml`), then restart the client:
 ```toml
 [mcp_servers.codewatch]
 command = "D:/Projects/CodeWatch/backend/.venv/Scripts/python.exe"
-args = ["D:/Projects/CodeWatch/backend/mcp_server.py", "--server-url", "http://127.0.0.1:8000"]
+args = ["D:/Projects/CodeWatch/backend/mcp_server.py", "--server-url", "http://127.0.0.1:8000", "--wait-seconds", "270"]
 startup_timeout_sec = 20
-tool_timeout_sec = 30
+tool_timeout_sec = 300
 ```
 
 Alternatively, use the local client's MCP settings to add a **STDIO** server with
@@ -146,6 +148,8 @@ observation can be understood separately.
 | `codewatch_test(run_id, name, status, attempt, path, details, agent_name)` | Report a real test start, pass, or failure. |
 | `codewatch_command(run_id, command_id, command, status, output, exit_code, agent_name)` | Record a command's observed progress and result. Does not execute it. |
 | `codewatch_complete(run_id, message, agent_name)` | Mark the task complete while file watching continues. |
+| `codewatch_wait_for_prompt(run_id, agent_name)` | Wait for the user's next prompt from the app and return it in `userPrompts`. |
+| `codewatch_reply(run_id, prompt_id, message, agent_name)` | Answer one prompt; the answer appears under it in the app. |
 
 Stages are `PLANNING`, `EXPLORING`, `IMPLEMENTING`, `RUNNING`, `TESTING`, `DEBUGGING`,
 `VALIDATING`, and `COMPLETE`. Test statuses are `running`, `passed`, and `failed`.
@@ -179,6 +183,31 @@ Use `Content-Type: application/json`. Successful report requests return
 event IDs, timestamps, and ordering. Invalid inputs return validation errors;
 inactive session IDs return a conflict. See <http://127.0.0.1:8000/docs> for the
 running backend's complete schema.
+
+## Send prompts from CodeWatch
+
+MCP lets an assistant call CodeWatch, never the other way round. So a prompt typed in the
+app waits in a queue until the assistant next asks:
+
+- **Every report** (`progress`, `test`, `command`, `relationship`, `complete`) returns waiting
+  prompts as `userPrompts`, so a working assistant can change course mid-task.
+- **`codewatch_wait_for_prompt`** holds the call open and returns the moment you press Send.
+  CodeWatch asks a finished assistant to call it, and to repeat it while `keepListening` is true.
+- **`codewatch_reply`** answers one prompt. `codewatch_complete` answers all open ones.
+
+`--wait-seconds` sets the longest single wait. It must be shorter than your client's own limit
+for a tool call: the generated files use 50 for general clients, and 270 with a raised limit
+for Codex and Claude Code. Longer waits mean fewer calls. Configurations saved before 1.1.0
+still work and wait 25 seconds at a time; copy the new one to use fewer calls.
+
+A prompt is taken from the queue only as the wait returns, so a cancelled wait does not lose
+it. If a client drops the final answer without saying so, the prompt shows **Your AI has it**
+with no reply; use **Send again**. The assistant decides how to act on a prompt, and its own
+permission settings still apply. Prompts and answers last until the session ends.
+
+Without MCP, the same queue is available over HTTP: `POST /api/agent/prompts/wait` with
+`{ "runId": "...", "agentName": "...", "seconds": 8 }`, then `POST /api/agent/prompts/claim`
+and `POST /api/agent/prompts/reply` with `promptId` and `message`.
 
 ## Troubleshooting
 
@@ -230,6 +259,6 @@ clients receive `reportingMode` in tool responses and `reportingInstructions` on
 on the first response or a mode change. Restart an old MCP process once after
 upgrading to load this behavior. Later mode changes need no reconnection.
 
-All seven tools remain available in either mode. This is a cooperative reporting
+All nine tools remain available in either mode. This is a cooperative reporting
 policy, not a hard limit on tool calls. It reduces requested reporting without
 guaranteeing a particular token saving or subscription usage-limit reduction.

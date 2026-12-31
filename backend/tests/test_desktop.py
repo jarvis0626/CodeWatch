@@ -252,7 +252,7 @@ def test_packaged_configs_launch_helper_without_python_script_or_credentials():
     toml_config = tomllib.loads(config["codexConfig"])["mcp_servers"]["codewatch"]
     json_config = config["mcpConfig"]["mcpServers"]["codewatch"]
     assert toml_config["command"] == json_config["command"] == executable
-    assert toml_config["args"] == json_config["args"] == ["mcp", "--discovery", path]
+    assert toml_config["args"][:-1] == json_config["args"][:-1] == ["mcp", "--discovery", path, "--wait-seconds"]
     assert TOKEN not in json.dumps(config)
     assert "unused.py" not in json.dumps(config)
 
@@ -264,7 +264,7 @@ def test_desktop_api_generates_packaged_mcp_configuration(tmp_path):
         config = client.get("/api/integrations", headers={"Authorization": f"Bearer {TOKEN}"}).json()
     helper = config["mcpConfig"]["mcpServers"]["codewatch"]
     assert helper["command"] == sys.executable
-    assert helper["args"] == ["mcp", "--discovery", str(path)]
+    assert helper["args"][:-1] == ["mcp", "--discovery", str(path), "--wait-seconds"]
     assert TOKEN not in json.dumps(config)
 
 
@@ -314,7 +314,7 @@ def test_packaged_mcp_stdio_action_discovers_new_endpoint_and_token_after_restar
                     async with ClientSession(read, write) as session:
                         initialized = await session.initialize()
                         assert initialized.serverInfo.name == "CodeWatch"
-                        assert len((await session.list_tools()).tools) == 7
+                        assert len((await session.list_tools()).tools) == 9
                         first_status = await session.call_tool("codewatch_status")
                         assert first_status.structuredContent["session"]["runId"] == "first-run"
                         discovery.write_discovery(path, restarted[0], new_token)

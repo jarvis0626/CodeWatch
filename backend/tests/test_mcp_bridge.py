@@ -85,6 +85,8 @@ def test_mcp_stdio_handshake_discovery_reporting_and_stale_run(reporting_backend
                     "codewatch_test",
                     "codewatch_command",
                     "codewatch_complete",
+                    "codewatch_wait_for_prompt",
+                    "codewatch_reply",
                 }
                 for name in set(tools) - {"codewatch_watch_project", "codewatch_status"}:
                     assert "run_id" in tools[name].inputSchema["required"]
@@ -258,7 +260,9 @@ def test_generated_configs_round_trip_windows_paths_with_spaces_and_unicode():
     toml_config = tomllib.loads(config["codexConfig"])["mcp_servers"]["codewatch"]
     json_config = config["mcpConfig"]["mcpServers"]["codewatch"]
     assert toml_config["command"] == json_config["command"] == executable
-    assert toml_config["args"] == json_config["args"] == [bridge, "--server-url", "http://127.0.0.1:8000"]
+    assert toml_config["args"][:-1] == json_config["args"][:-1] == [bridge, "--server-url", "http://127.0.0.1:8000", "--wait-seconds"]
+    assert int(toml_config["args"][-1]) < toml_config["tool_timeout_sec"]
+    assert int(json_config["args"][-1]) < 60
     assert "Light reporting mode" in config["instructions"]
     assert config["endpoint"] == "http://127.0.0.1:8000"
 
@@ -371,7 +375,7 @@ def test_mode_changes_reach_connected_mcp_without_reconfiguration(monkeypatch, t
                 assert resource.contents[0].text == reporting_instructions('detailed')
                 prompt = await client.get_prompt('watch_my_work')
                 assert prompt.messages[0].content.text == reporting_instructions('detailed')
-                assert len((await client.list_tools()).tools) == 7
+                assert len((await client.list_tools()).tools) == 9
         asyncio.run(check())
         updated = backend.get('/api/integrations').json()
         assert updated['mcpConfig'] == initial['mcpConfig']

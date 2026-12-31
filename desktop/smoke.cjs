@@ -142,6 +142,20 @@ module.exports = async function smoke({ app, window, endpoint, token, discovery,
     const eventToRenderMs = Math.max(0, renderedAt - sourceTimestamp);
     checks.push('Actual saved file reaches dashboard');
     await completionNotifier.poll();
+    await web.executeJavaScript(`(() => {
+      const box = document.querySelector('#agent-prompt');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'Add a test for the fixture');
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await delay(100);
+    await web.executeJavaScript(`document.querySelector('.prompt-composer button').click()`);
+    let prompts = [];
+    for (let attempt = 0; attempt < 50 && !prompts.length; attempt++) {
+      await delay(100);
+      ({ prompts } = await request('/api/agent/prompts/claim', { runId: watched.runId, agentName: 'Packaged smoke test' }));
+    }
+    assert.equal(prompts[0]?.text, 'Add a test for the fixture');
+    checks.push('A prompt typed in the window reaches the agent queue');
     window.hide();
     await request('/api/agent/complete', { runId: watched.runId, agentName: 'Packaged smoke test',
       message: 'Fixture work is complete and its file connection is visible' });

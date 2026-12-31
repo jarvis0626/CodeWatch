@@ -13,9 +13,14 @@ from backend.integrations.config import ReportingMode, reporting_instructions
 from backend.observer import reports
 from backend.observer.manager import WatchManager
 from backend.observer.requests import (
+    AgentRequest,
     CommandRequest,
     CompleteRequest,
+    ListenPreference,
     ProgressRequest,
+    PromptReplyRequest,
+    PromptRequest,
+    PromptWaitRequest,
     RelationshipRequest,
     StopRequest,
     TestRequest,
@@ -33,12 +38,30 @@ def make_router(
     router = APIRouter()
     preference_path = Path(discovery_path).parent / "reporting-mode.json" if discovery_path else None
     mode: ReportingMode = "light"
+    listen_path = Path(discovery_path).parent / "listening.json" if discovery_path else None
+    listen_minutes = 10
+    if listen_path and listen_path.exists():
+        try:
+            listen_minutes = ListenPreference.model_validate_json(listen_path.read_text(encoding="utf-8")).minutes
+        except (OSError, ValueError):
+            pass
     if preference_path and preference_path.exists():
         try:
             saved = json.loads(preference_path.read_text(encoding="utf-8"))
             mode = ReportingPreference.model_validate(saved).mode
         except (OSError, ValueError):
             pass
+
+    def save_preference(path: Path | None, body: BaseModel, failure: str):
+        if not path:
+            return
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temporary = path.with_suffix(".tmp")
+            temporary.write_text(body.model_dump_json(), encoding="utf-8")
+            temporary.replace(path)
+        except OSError as exc:
+            raise HTTPException(500, failure) from exc
 
     def guidance():
         return {"mode": mode, "instructions": reporting_instructions(mode)}
@@ -50,17 +73,9 @@ def make_router(
     @router.post("/api/reporting")
     async def set_reporting(body: ReportingPreference):
         nonlocal mode
-        if preference_path:
-            try:
-                preference_path.parent.mkdir(parents=True, exist_ok=True)
-                temporary = preference_path.with_suffix(".tmp")
-                temporary.write_text(body.model_dump_json(), encoding="utf-8")
-                temporary.replace(preference_path)
-            except OSError as exc:
-                raise HTTPException(500, "Could not save reporting mode; please retry") from exc
+        save_preference(preference_path, body, "Could not save reporting mode; please retry")
         mode = body.mode
         return {"mode": mode}
-
 
     @router.get("/api/session")
     async def session():
@@ -85,7 +100,9 @@ def make_router(
     @router.post("/api/watch")
     async def watch(body: WatchRequest):
         try:
-            return {**await manager.start(body.path, body.agentName), "reporting": guidance()}
+            info = await manager.start(body.path, body.agentName)
+            waiting = len(manager.current.prompts.queued()) if manager.current else 0
+            return {**info, "reporting": guidance(), "promptsWaiting": waiting}
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
@@ -105,19 +122,74 @@ def make_router(
             discovery_path=discovery_path, reporting_mode=mode,
         )
 
-    def report(body, handler):
+    def attached(run_id):
         try:
-            current = reports.active_session(manager, body.runId)
+            return reports.active_session(manager, run_id)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
+
+    def prompt_change(run_id, change):
+        prompts = attached(run_id).prompts
+        try:
+            return change(prompts)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @router.get("/api/prompts")
+    async def prompts():
+        """The app's settings and conversation. Prompt text is never part of the phone view."""
+        state = manager.current.prompts.state() if manager.current else None
+        return {"listenMinutes": listen_minutes, "prompts": state}
+
+    @router.post("/api/prompts")
+    async def send_prompt(body: PromptRequest):
+        return prompt_change(body.runId, lambda queue: queue.add(body.text))
+
+    @router.post("/api/prompts/listening")
+    async def set_listening(body: ListenPreference):
+        nonlocal listen_minutes
+        save_preference(listen_path, body, "Could not save the listening time; please retry")
+        listen_minutes = body.minutes
+        if manager.current:
+            manager.current.prompts.signal()  # a waiting agent stops at once when this is turned off
+        return {"listenMinutes": listen_minutes}
+
+    @router.post("/api/prompts/{prompt_id}/cancel")
+    async def cancel_prompt(prompt_id: str, body: StopRequest):
+        return prompt_change(body.runId, lambda queue: queue.cancel(prompt_id))
+
+    @router.post("/api/agent/prompts/wait")
+    async def wait_for_prompt(body: PromptWaitRequest):
+        current = attached(body.runId)
+        ready = await current.prompts.wait(body.agentName, body.seconds, lambda: listen_minutes if current.watching else 0)
+        attached(body.runId)  # the project may have changed while waiting
+        return {"ready": ready, "keepListening": current.prompts.keep_listening(listen_minutes), "reporting": guidance()}
+
+    @router.post("/api/agent/prompts/claim")
+    async def claim_prompts(body: AgentRequest):
+        return {"prompts": attached(body.runId).prompts.claim(body.agentName)}
+
+    @router.post("/api/agent/prompts/reply")
+    async def reply_to_prompt(body: PromptReplyRequest):
+        prompt_change(body.runId, lambda queue: queue.reply(body.promptId, body.message))
+        return {"accepted": True, "reporting": guidance(), "listenMinutes": listen_minutes,
+                "promptsWaiting": len(attached(body.runId).prompts.queued())}
+
+    def report(body, handler):
+        current = attached(body.runId)
         sequence = current.factory.sequence
         try:
             handler(current, body)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+        current.prompts.active()
+        if handler is reports.complete:
+            current.prompts.finish(body.message)
         manager.publish({"kind": "session", "session": current.info()})
         return {
             "accepted": True,
+            "promptsWaiting": len(current.prompts.queued()),
+            "listenMinutes": listen_minutes,
             "reporting": guidance(),
             "runId": current.run_id,
             "eventIds": [event["eventId"] for event in current.history if event["sequence"] > sequence],

@@ -28,7 +28,7 @@ test('watches actual files, connects agent progress, restores state, and stays l
     runId = (await (await request.get('/api/session')).json()).session.runId;
     await page.getByRole('button', { name: /Connect your AI/ }).click();
     await expect(page.locator('.integration-code pre')).toContainText('mcpServers');
-    await page.getByLabel('Configuration format').selectOption('instructions');
+    await page.getByLabel('Configuration format').selectOption('codex');
     await expect(page.locator('.integration-code pre')).toContainText('codewatch');
     await page.getByRole('button', { name: /Connect your AI/ }).click();
 

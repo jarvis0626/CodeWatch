@@ -14,6 +14,7 @@ import { DEFAULT_PROMPT, PRODUCT_NAME } from './config';
 import { useLiveEvents } from './hooks/useLiveEvents';
 import { IntegrationPanel, ProjectConnection } from './components/ProjectConnection';
 import { DesktopControls } from './components/DesktopControls';
+import { PromptPanel } from './components/PromptPanel';
 import { ActivityFlow } from './components/ActivityFlow';
 import { useDesktopPreferences } from './hooks/useDesktopPreferences';
 import { IntroTutorial } from './components/IntroTutorial';
@@ -73,6 +74,7 @@ export default function App() {
           {compact && error && <div className="notice error-notice" role="alert">{error}</div>}
           {mode === 'live' && <CompletionNotification notice={completion.notice} onDismiss={completion.dismiss} />}
           {(mode === 'live' || compact) && <ActivityFlow key={`flow-${state.runId ?? 'idle'}`} state={state} compact={compact} onSelectFile={(path) => void focusFile(path)} />}
+          {compact && mode === 'live' && <PromptPanel key={`prompts-${state.runId ?? 'idle'}`} session={state.session} prompts={state.prompts} compact />}
           {!compact && <>
           {mode === 'live' ? <ProjectConnection session={state.session} busy={monitor.busy} watch={monitor.watch} stop={monitor.stop} /> : <BuildHeader
             prompt={prompt}
@@ -88,6 +90,7 @@ export default function App() {
               {mode === 'demo' && <button onClick={() => start(prompt)}>Try again</button>}
             </div>
           )}
+          {mode === 'live' && <PromptPanel key={`prompts-${state.runId ?? 'idle'}`} session={state.session} prompts={state.prompts} />}
           {mode === 'live' && <IntegrationPanel />}
           {mode === 'live' && <PhoneSharePanel watching={!!state.session?.watching} />}
           {state.connection === 'complete' && (

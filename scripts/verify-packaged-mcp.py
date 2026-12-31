@@ -13,12 +13,21 @@ from pathlib import Path
 from queue import Queue
 import secrets
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.request import ProxyHandler, Request, build_opener
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+
+def send_prompt(discovery_path: Path, run_id: str, text: str) -> None:
+    from backend.integrations.client import CodeWatchClient
+
+    CodeWatchClient(discovery_path=str(discovery_path)).request("POST", "/api/prompts", {"runId": run_id, "text": text})
 
 
 async def verify_protocol(helper: Path, discovery_path: Path, project: Path, environment: dict, errlog) -> dict:
@@ -36,6 +45,7 @@ async def verify_protocol(helper: Path, discovery_path: Path, project: Path, env
             assert tools == {
                 "codewatch_watch_project", "codewatch_status", "codewatch_progress",
                 "codewatch_relationship", "codewatch_test", "codewatch_command", "codewatch_complete",
+                "codewatch_wait_for_prompt", "codewatch_reply",
             }
             watched = await client.call_tool(
                 "codewatch_watch_project", {"path": str(project), "agent_name": "Packaged MCP verification"}
@@ -56,6 +66,14 @@ async def verify_protocol(helper: Path, discovery_path: Path, project: Path, env
             assert progress.structuredContent["eventIds"]
             current = await client.call_tool("codewatch_status")
             assert current.structuredContent["session"]["runId"] == run_id
+            # A prompt sent from the app reaches a waiting agent through the frozen helper.
+            waiting = asyncio.create_task(client.call_tool("codewatch_wait_for_prompt", {"run_id": run_id}))
+            await asyncio.sleep(1)
+            assert not waiting.done()
+            await asyncio.to_thread(send_prompt, discovery_path, run_id, "Packaged prompt")
+            received = await asyncio.wait_for(waiting, 10)
+            assert not received.isError, received.content
+            assert received.structuredContent["userPrompts"][0]["text"] == "Packaged prompt"
             complete = await client.call_tool(
                 "codewatch_complete", {"run_id": run_id, "message": "Packaged MCP protocol verified"}
             )

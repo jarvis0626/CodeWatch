@@ -40,6 +40,7 @@ export function useLiveEvents() {
             attempts = 0;
             dispatch({ type: 'snapshot', ...frame });
           } else if (frame.kind === 'event') dispatch({ type: 'event', event: frame.event });
+          else if (frame.kind === 'prompts') dispatch({ type: 'prompts', runId: frame.runId, prompts: frame.prompts });
           else if (frame.kind === 'session') dispatch({ type: 'session', session: frame.session });
         } catch {
           dispatch({ type: 'transport', connection: 'error', error: 'An event could not be read. Reconnecting to refresh the project snapshot.' });

@@ -55,5 +55,22 @@ class CommandRequest(AgentRequest):
     capture: Literal["reported", "wrapper"] = "reported"
 
 
+class PromptRequest(StopRequest):
+    text: str = Field(min_length=1, max_length=8000)
+
+
+class ListenPreference(Request):
+    minutes: Literal[0, 10, 30, 120]
+
+
+class PromptWaitRequest(AgentRequest):
+    seconds: float = Field(default=8, ge=0, le=10)
+
+
+class PromptReplyRequest(AgentRequest):
+    promptId: str = Field(min_length=1, max_length=100)
+    message: str = Field(min_length=1, max_length=4000)
+
+
 class CompleteRequest(AgentRequest):
     message: str = Field(default="Agent task complete", min_length=1, max_length=4000)

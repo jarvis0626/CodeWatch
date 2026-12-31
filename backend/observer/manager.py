@@ -93,6 +93,7 @@ class WatchManager:
             self.task = None
         if self.current and self.current.watching:
             self.current.watching = False
+            self.current.prompts.signal()
             self.current.emit("agent_message", event_source="system", message="Project watcher stopped")
             self.publish({"kind": "session", "session": self.current.info()})
 

@@ -1,9 +1,11 @@
+import { NO_PROMPTS } from '../types/events';
 import type {
   AgentEvent,
   CommandResult,
   FileChange,
   GraphEdge,
   GraphNode,
+  PromptState,
   Stage,
   StageVisit,
   SessionInfo,
@@ -27,6 +29,7 @@ export interface BuildState {
   files: FileChange[];
   tests: Record<string, TestResult>;
   commands: CommandResult[];
+  prompts: PromptState;
   error: string | null;
   startedAt: number | null;
   finishedAt: number | null;
@@ -50,6 +53,7 @@ export const initialState = (mode: 'demo' | 'live' = 'demo'): BuildState => ({
   files: [],
   tests: {},
   commands: [],
+  prompts: NO_PROMPTS,
   error: null,
   startedAt: null,
   finishedAt: null,
@@ -58,8 +62,9 @@ export const initialState = (mode: 'demo' | 'live' = 'demo'): BuildState => ({
 export type BuildAction =
   | { type: 'reset' }
   | { type: 'transport'; connection: Connection; error?: string }
+  | { type: 'prompts'; runId: string; prompts: PromptState }
   | { type: 'session'; session: SessionInfo | null }
-  | { type: 'snapshot'; session: SessionInfo | null; events: AgentEvent[]; activityEvents?: AgentEvent[]; retainedEvents?: AgentEvent[]; graph: { nodes: GraphNode[]; edges: GraphEdge[] } }
+  | { type: 'snapshot'; session: SessionInfo | null; events: AgentEvent[]; activityEvents?: AgentEvent[]; retainedEvents?: AgentEvent[]; graph: { nodes: GraphNode[]; edges: GraphEdge[] }; prompts?: PromptState }
   | { type: 'start'; now: number }
   | { type: 'event'; event: AgentEvent }
   | { type: 'error'; message: string };
@@ -67,6 +72,7 @@ export type BuildAction =
 export function buildReducer(state: BuildState, action: BuildAction): BuildState {
   if (action.type === 'reset') return initialState(state.mode);
   if (action.type === 'transport') return { ...state, connection: action.connection, error: action.error ?? null };
+  if (action.type === 'prompts') return action.runId === state.runId ? { ...state, prompts: action.prompts } : state;
   if (action.type === 'session') {
     const next = action.session?.runId !== state.session?.runId ? { ...initialState('live'), connection: state.connection } : state;
     return { ...next, session: action.session, runId: action.session?.runId ?? null, startedAt: action.session ? Date.parse(action.session.connectedAt) : null };
@@ -75,7 +81,7 @@ export function buildReducer(state: BuildState, action: BuildAction): BuildState
     let next = { ...initialState('live'), connection: 'streaming' as Connection, session: action.session, runId: action.session?.runId ?? null, startedAt: action.session ? Date.parse(action.session.connectedAt) : null };
     const events = [...new Map([...(action.retainedEvents ?? []), ...(action.activityEvents ?? []), ...action.events].map((event) => [event.eventId, event])).values()].sort((a, b) => a.sequence - b.sequence);
     for (const event of events) next = buildReducer(next, { type: 'event', event });
-    return { ...next, events: action.events, nodes: action.graph.nodes, edges: action.graph.edges };
+    return { ...next, events: action.events, nodes: action.graph.nodes, edges: action.graph.edges, prompts: action.prompts ?? NO_PROMPTS };
   }
   if (action.type === 'start')
     return { ...initialState(), connection: 'connecting', startedAt: action.now };

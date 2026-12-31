@@ -6,6 +6,7 @@ import {
   FlaskConical,
   GitBranch,
   LayoutDashboard,
+  MessageSquare,
   Radio,
   Terminal,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from '../config';
 
 const links = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'prompts', label: 'Prompt your AI', icon: MessageSquare },
   { id: 'work-flow', label: 'Work flow', icon: GitBranch },
   { id: 'architecture', label: 'Architecture', icon: Boxes },
   { id: 'files', label: 'File changes', icon: FileCode2 },
@@ -28,7 +30,7 @@ export function Sidebar({ mode, session }: { mode: 'live' | 'demo'; session: Ses
     <aside className="sidebar">
       <div className="sidebar-caption">WORKSPACE</div>
       <nav aria-label="Dashboard sections">
-        {links.filter((link) => link.id !== 'work-flow' || mode === 'live').map(({ id, label, icon: Icon }) => (
+        {links.filter((link) => mode === 'live' || !['work-flow', 'prompts'].includes(link.id)).map(({ id, label, icon: Icon }) => (
           <a
             key={id}
             href={`#${id}`}

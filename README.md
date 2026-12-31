@@ -2,11 +2,11 @@
 
 **See what your AI coding assistant is working on, without scrolling through its chat.**
 
-CodeWatch is a Windows app that stays beside your editor. It shows the current task, the steps your assistant has reported, and the files being changed. You can keep a small view on top of your work or check progress from your phone.
+CodeWatch is a Windows app that stays beside your editor. It shows the current task, the steps your assistant has reported, and the files being changed. You can send it the next prompt from the same window, keep a small view on top of your work, or check progress from your phone.
 
 ## Download for Windows
 
-Choose **one** option. The installer and portable EXE contain the same app, version **1.0.0**, for Windows x64.
+Choose **one** option. The installer and portable EXE contain the same app, version **1.0.0**, for Windows x64. Sending prompts from the app is new in 1.1.0, which has no download yet; [run it from source](docs/technical-reference.md#start-locally).
 
 | Download | Which one should I choose? |
 | --- | --- |
@@ -35,6 +35,18 @@ See what your assistant says it is doing now and which steps it has finished. Cl
 ![A sample task moving from planning through implementation and checking to completion, then opening a step's file details](docs/media/work-flow.gif)
 
 *Captured from the running app using a sample project, scripted example reports, and real file saves. This is a walkthrough, not an autonomous agent building an application.*
+
+## Send your AI the next prompt
+
+Type into **Prompt your AI** and press Enter. Your prompt travels through the same MCP connection your assistant already uses, and its answer appears underneath.
+
+<img src="docs/codewatch-prompts.png" alt="A prompt sent from CodeWatch with the assistant's answer below it" width="720">
+
+- **While your assistant is working**, the prompt arrives with its next CodeWatch update. You can cancel it until then.
+- **When it finishes**, it keeps listening for new prompts for the time you choose (10 minutes by default) and starts on yours right away.
+- **When nothing is listening**, the box says so. MCP cannot wake an assistant that has stopped, so choose **Copy start message** and paste it into your assistant's chat once.
+
+Listening uses a little of your assistant's allowance, because it has to ask again every so often. Set **Keep listening for** to **Off** to avoid that. [How prompts are delivered](docs/integrations.md#send-prompts-from-codewatch)
 
 ## Keep a small view beside your editor
 
@@ -79,7 +91,7 @@ For phone notifications, tap **Enable completion alerts** in the paired phone vi
 
 ## What CodeWatch does with your project
 
-CodeWatch watches supported files in the local folder you choose. It does not execute your project just because you select it. File observation and the dashboard do not call an AI model; progress reports use your existing coding assistant.
+CodeWatch watches supported files in the local folder you choose. It does not execute your project just because you select it. Prompts you type go only to the assistant connected on this computer; they are kept in memory and never shown in the phone view. File observation and the dashboard do not call an AI model; progress reports use your existing coding assistant.
 
 CodeWatch does not read your assistant's private reasoning or automatically turn every chat message into a step. Task explanations and completion depend on the assistant sending reports. Session history is held in memory and is lost when the backend restarts. The app currently watches one local project at a time; remote/cloud workspace observation and native IDE interception are not included.
 

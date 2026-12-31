@@ -153,8 +153,17 @@ export const sessionSchema = z.object({
   filesTouched: z.number().optional(),
 });
 export type SessionInfo = z.infer<typeof sessionSchema>;
+export const promptSchema = z.object({
+  id: z.string(), text: z.string(), status: z.enum(['queued', 'delivered', 'done', 'cancelled']),
+  createdAt: z.string(), deliveredAt: z.string().nullable(), finishedAt: z.string().nullable(),
+  agentName: z.string().nullable(), reply: z.string().nullable(),
+});
+export const promptStateSchema = z.object({ items: z.array(promptSchema), listening: z.boolean(), agentName: z.string().nullable() });
+export type PromptState = z.infer<typeof promptStateSchema>;
+export const NO_PROMPTS: PromptState = { items: [], listening: false, agentName: null };
 export const liveFrameSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('snapshot'), session: sessionSchema.nullable(), events: z.array(agentEventSchema), activityEvents: z.array(agentEventSchema).optional(), retainedEvents: z.array(agentEventSchema).optional(), graph: z.object({ nodes: z.array(nodeSchema), edges: z.array(edgeSchema) }) }),
+  z.object({ kind: z.literal('snapshot'), session: sessionSchema.nullable(), events: z.array(agentEventSchema), activityEvents: z.array(agentEventSchema).optional(), retainedEvents: z.array(agentEventSchema).optional(), graph: z.object({ nodes: z.array(nodeSchema), edges: z.array(edgeSchema) }), prompts: promptStateSchema.optional() }),
+  z.object({ kind: z.literal('prompts'), runId: z.string(), prompts: promptStateSchema }),
   z.object({ kind: z.literal('event'), event: agentEventSchema }),
   z.object({ kind: z.literal('session'), session: sessionSchema.nullable() }),
   z.object({ kind: z.literal('heartbeat') }),
