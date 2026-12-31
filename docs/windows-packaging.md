@@ -411,14 +411,14 @@ credentials redacted. Preferences and logs live under `%APPDATA%/CodeWatch`.
 | Completion notifications | In-app and native Windows alerts; phone browser push is opt-in and scoped to active sharing |
 | Paired phone view across networks | Implemented and tested over public HTTPS; temporary Quick Tunnel, PC must stay online |
 | Permanent hosted dashboard | Not configured; Quick Tunnels have no uptime guarantee |
-| Durable SQLite replay | Not implemented; bounded session history remains in memory |
+| Saved sessions | Implemented with SQLite; see [session history](work-flow.md#session-history) |
 | macOS/Linux or Windows ARM64 packaging | Not built or tested |
 | Installer, signing, automatic updates | No installer required; unsigned build, no updater |
 | GitHub distribution | Source and portable executable are distributed through GitHub Releases; repository access is required |
 
 The source CLI remains usable. Its default browser server retains its existing
 local API behavior; desktop authentication is enabled for the app-owned service.
-Watching does not execute a project's code. History remains in memory, and MCP
+Watching does not execute a project's code. MCP
 setup still requires the supported client's configuration and cooperation.
 
 Packaging references consulted:

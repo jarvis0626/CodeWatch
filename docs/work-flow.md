@@ -59,14 +59,29 @@ predicted steps or invented completion states.
 The backend and renderer retain up to 2,000 activity events separately from the
 500-event general feed. Reconnecting to the same running backend restores this
 activity evidence, including reported paths and file saves, despite later scan
-updates. History remains in memory: quitting CodeWatch or switching to another
-project starts a new observation session. Evidence beyond the retained limit is
-not reconstructed.
+updates. Evidence beyond the retained limit is not reconstructed.
+
+Quitting CodeWatch or switching to another project ends the session. It stays
+available under **Earlier sessions**, where it opens in the same dashboard,
+marked as saved.
+
+- A session is written every five seconds while something changes, and when it
+  ends. A crash loses at most the last few seconds.
+- Only sessions with a file change, a prompt or a report are kept, up to the
+  newest 50 or 100 MB. Older ones are removed.
+- The file is `history.db`, next to CodeWatch's other settings
+  (`%APPDATA%\CodeWatch`), or `~/.codewatch/history.db` for the command line
+  version. It is not encrypted. It holds prompts, answers, events, and reported
+  commands with their output, but never file contents.
+- Deleting a session overwrites its data in the file. Turning saving off keeps
+  the sessions already saved until you delete them.
+- The phone view never shows saved sessions.
 
 ## Verification
 
 - [x] Unit checks for report order, completion, failures, retries and observed activity.
 - [x] Backend and reducer checks for history retention, reconnect and project isolation.
+- [x] Checks that saved sessions survive a restart and a crash, stay bounded and can be deleted.
 - [x] Native checks for compact pinning, separate bounds, maximization, display clamping and IPC.
 - [x] Browser checks for connected cards, changes per step, stable selection, current file priority and compact/full transitions.
 - [x] Portable executable check for the rendered work flow and actual native resizing.

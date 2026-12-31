@@ -22,7 +22,7 @@ export function promptHint(prompts: PromptState, listenMinutes: number) {
     : 'Listening is off, so prompts only reach an AI that is already working.' };
 }
 
-export function PromptPanel({ session, prompts, compact = false }: { session: SessionInfo | null; prompts: PromptState; compact?: boolean }) {
+export function PromptPanel({ session, prompts, compact = false, saved = false }: { session: SessionInfo | null; prompts: PromptState; compact?: boolean; saved?: boolean }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -52,10 +52,11 @@ export function PromptPanel({ session, prompts, compact = false }: { session: Se
   }
   async function submit() { if (await send(text)) setText(''); }
 
+  if (saved && !prompts.items.length) return null;
   const hint = promptHint(prompts, listenMinutes);
   return <section className={`panel prompt-panel ${compact ? 'prompt-panel-compact' : ''}`} id="prompts" aria-labelledby="prompts-title">
-    <header className="panel-header"><h2 id="prompts-title"><MessageSquare size={15} />Prompt your AI</h2>
-      {!compact && <label className="prompt-listen">Keep listening for<select value={listenMinutes} disabled={busy} onChange={(event) => {
+    <header className="panel-header"><h2 id="prompts-title"><MessageSquare size={15} />{saved ? 'Prompts and answers' : 'Prompt your AI'}</h2>
+      {!compact && !saved && <label className="prompt-listen">Keep listening for<select value={listenMinutes} disabled={busy} onChange={(event) => {
         const minutes = Number(event.target.value);
         void run(async () => { setListenMinutes((await apiRequest('/api/prompts/listening', { minutes })).listenMinutes); });
       }}>{LISTEN_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
@@ -63,13 +64,13 @@ export function PromptPanel({ session, prompts, compact = false }: { session: Se
     {prompts.items.length > 0 && <ol className="prompt-thread" ref={thread} aria-label="Prompts and answers" tabIndex={0}>
       {prompts.items.map((item) => <li key={item.id} className={`prompt-${item.status}`}>
         <p className="prompt-text">{item.text}</p>
-        <div className="prompt-meta"><span>{item.status === 'queued' ? <Clock3 size={11} /> : item.status === 'done' ? <Check size={11} /> : item.status === 'cancelled' ? <X size={11} /> : <LoaderCircle size={11} />}{statusText[item.status]} · {time(item.finishedAt ?? item.deliveredAt ?? item.createdAt)}</span>
-          {item.status === 'queued' && <button type="button" disabled={busy || !runId} onClick={() => void run(() => apiRequest(`/api/prompts/${item.id}/cancel`, { runId }))}><X size={11} />Cancel</button>}
-          {item.status !== 'queued' && <button type="button" disabled={busy || !runId} onClick={() => void send(item.text)}><RotateCcw size={11} />Send again</button>}</div>
+        <div className="prompt-meta"><span>{item.status === 'queued' ? <Clock3 size={11} /> : item.status === 'done' ? <Check size={11} /> : item.status === 'cancelled' ? <X size={11} /> : <LoaderCircle size={11} />}{saved && item.status === 'queued' ? 'Never picked up' : saved && item.status === 'delivered' ? 'Not answered' : statusText[item.status]} · {time(item.finishedAt ?? item.deliveredAt ?? item.createdAt)}</span>
+          {!saved && item.status === 'queued' && <button type="button" disabled={busy || !runId} onClick={() => void run(() => apiRequest(`/api/prompts/${item.id}/cancel`, { runId }))}><X size={11} />Cancel</button>}
+          {!saved && item.status !== 'queued' && <button type="button" disabled={busy || !runId} onClick={() => void send(item.text)}><RotateCcw size={11} />Send again</button>}</div>
         {item.reply && <div className="prompt-reply"><strong>{item.agentName || 'Your AI'}</strong><p>{item.reply}</p></div>}
       </li>)}
     </ol>}
-    <form className="prompt-composer" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    {!saved && <><form className="prompt-composer" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <label className="sr-only" htmlFor="agent-prompt">Prompt for your AI</label>
       <textarea id="agent-prompt" rows={compact ? 2 : 3} maxLength={8000} value={text} disabled={!runId} onChange={(event) => setText(event.target.value)}
         placeholder={runId ? 'Tell your AI what to do next' : 'Watch a project first'} onKeyDown={(event) => {
@@ -83,7 +84,7 @@ export function PromptPanel({ session, prompts, compact = false }: { session: Se
         catch { setError(`Copy is unavailable here. Type this in your AI's chat: ${START_PHRASE}`); }
       }}>{copied ? <Check size={12} /> : <Copy size={12} />}{copied ? 'Copied' : 'Copy start message'}</button>}
       {!compact && <small><CornerDownLeft size={10} />Enter sends, Shift+Enter adds a line</small>}
-    </div>
+    </div></>}
     {error && <p className="inline-error prompt-error" role="alert">{error}</p>}
   </section>;
 }

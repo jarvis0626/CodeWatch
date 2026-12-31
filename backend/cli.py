@@ -23,6 +23,8 @@ def parser() -> argparse.ArgumentParser:
         if name == "watch":
             command.add_argument("path")
         command.add_argument("--port", type=int, default=8000)
+        command.add_argument("--history", default=os.getenv("CODEWATCH_HISTORY", str(Path.home() / ".codewatch" / "history.db")),
+                             help="File that keeps earlier sessions; an empty value turns this off")
     attach = commands.add_parser("attach", help="Connect a project to a running dashboard")
     attach.add_argument("path")
     attach.add_argument("--agent", default="External agent")
@@ -57,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
             url = f"http://127.0.0.1:{args.port}"
             print(f"CodeWatch: {url}", flush=True)
-            uvicorn.run(create_app(project_path=project, server_url=url), host="127.0.0.1", port=args.port)
+            uvicorn.run(create_app(project_path=project, server_url=url, history_path=args.history or None), host="127.0.0.1", port=args.port)
             return 0
         client = CodeWatchClient(args.server_url)
         if args.action == "run":

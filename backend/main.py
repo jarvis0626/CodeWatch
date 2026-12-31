@@ -19,6 +19,7 @@ from pydantic import ValidationError  # noqa: E402
 
 from backend.agent.simulator import DEFAULT_EVENT_INTERVAL, simulate_build  # noqa: E402
 from backend.models.events import StartBuild, event_adapter  # noqa: E402
+from backend.observer.history import SessionHistory  # noqa: E402
 from backend.observer.manager import WatchManager  # noqa: E402
 from backend.observer.routes import make_router  # noqa: E402
 from backend.phone import PhoneShare  # noqa: E402
@@ -40,8 +41,11 @@ def create_app(
     server_url: str = "http://127.0.0.1:8000",
     desktop_token: str | None = None,
     discovery_path: str | None = None,
+    history_path: str | None = None,
 ) -> FastAPI:
-    manager = WatchManager(watch_interval)
+    if not history_path and discovery_path:
+        history_path = str(Path(discovery_path).parent / "history.db")
+    manager = WatchManager(watch_interval, SessionHistory(Path(history_path)) if history_path else None)
     phone_share = PhoneShare(manager)
 
     @asynccontextmanager
@@ -150,4 +154,4 @@ def create_app(
     return app
 
 
-app = create_app()
+app = create_app(history_path=os.getenv("CODEWATCH_HISTORY"))

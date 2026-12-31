@@ -1,4 +1,4 @@
-"""In-memory live project state with a bounded event feed and complete graph snapshots."""
+"""Live project state with a bounded event feed and complete graph snapshots."""
 
 from collections import deque
 from datetime import datetime, timezone
@@ -50,11 +50,18 @@ class ProjectSession:
         self.tracked_files = 0
         self.warnings: list[str] = []
         self.active_paths: set[str] = set()
+        self.changes = 0
         self.publish = publish
         self.prompts = PromptQueue(self.publish_prompts)
 
     def publish_prompts(self):
+        self.changes += 1
         self.publish({"kind": "prompts", "runId": self.run_id, "prompts": self.prompts.state()})
+
+    def worth_saving(self) -> bool:
+        """Opening a folder and closing it again is not a session anyone wants to find later."""
+        return bool(self.touched or self.prompts.prompts) or any(
+            event["source"] in {"agent", "command"} for event in self.activity_history)
 
     def info(self) -> dict:
         return {
@@ -93,6 +100,7 @@ class ProjectSession:
         agent_name: str | None = None,
         **data,
     ) -> dict:
+        self.changes += 1
         event = self.factory.emit(
             event_type, status, event_source=event_source, agent_name=agent_name, **data
         ).model_dump(mode="json")

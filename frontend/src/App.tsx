@@ -11,10 +11,12 @@ import { TestResults } from './components/TestResults';
 import { EventLog } from './components/EventLog';
 import { useAgentEvents } from './hooks/useAgentEvents';
 import { DEFAULT_PROMPT, PRODUCT_NAME } from './config';
+import type { BuildState } from './state/build';
 import { useLiveEvents } from './hooks/useLiveEvents';
 import { IntegrationPanel, ProjectConnection } from './components/ProjectConnection';
 import { DesktopControls } from './components/DesktopControls';
 import { PromptPanel } from './components/PromptPanel';
+import { HistoryPanel, SavedBanner } from './components/HistoryPanel';
 import { ActivityFlow } from './components/ActivityFlow';
 import { useDesktopPreferences } from './hooks/useDesktopPreferences';
 import { IntroTutorial } from './components/IntroTutorial';
@@ -27,11 +29,13 @@ export default function App() {
   const demo = useAgentEvents();
   const monitor = useLiveEvents();
   const { start, reset } = demo;
-  const state = mode === 'live' ? monitor.state : demo.state;
   const completion = useCompletionNotifications(monitor.state, mode === 'live');
   const [prompt, setPrompt] = useState(DEFAULT_PROMPT);
   const { preferences, setPreferences } = useDesktopPreferences();
   const compact = !!preferences?.compact;
+  const [opened, setOpened] = useState<BuildState | null>(null);
+  const saved = mode === 'live' && !compact ? opened : null;
+  const state = saved ?? (mode === 'live' ? monitor.state : demo.state);
   const [windowError, setWindowError] = useState('');
   const [fileFocus, setFileFocus] = useState<{ path: string } | null>(null);
   useEffect(() => { setFileFocus(null); }, [state.runId]);
@@ -47,7 +51,7 @@ export default function App() {
   }, [fileFocus, compact]);
   const [now, setNow] = useState(Date.now());
   const live = state.connection === 'streaming' && (mode === 'demo' || !!state.session?.watching);
-  const error = mode === 'live' ? monitor.requestError || state.error : state.error;
+  const error = saved ? null : mode === 'live' ? monitor.requestError || state.error : state.error;
   useEffect(() => {
     if (!live) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -65,18 +69,19 @@ export default function App() {
         if (!window.codewatchDesktop) return;
         setPreferences(await window.codewatchDesktop.setPreferences({ tutorialCompleted: true }));
       }} />
-      {!compact && <Topbar connection={state.connection} />}
+      {!compact && <Topbar connection={saved ? monitor.state.connection : state.connection} />}
       <div className={`app-shell ${compact ? 'companion-shell' : ''}`} data-testid="app-view" data-view={compact ? 'companion' : 'full'}>
-        {!compact && <Sidebar mode={mode} session={state.session} />}
+        {!compact && <Sidebar mode={mode} session={saved ? monitor.state.session : state.session} />}
         <main>
-          <div className={`workspace-toolbar ${compact ? 'companion-toolbar' : ''}`}><span className={compact ? 'companion-brand' : 'eyebrow'}>{compact ? PRODUCT_NAME : 'CODEWATCH / OBSERVATORY'}</span><div className="workspace-controls"><DesktopControls preferences={preferences} onPreferencesChange={setPreferences} />{!compact && <div className="mode-switch" role="group" aria-label="Workspace mode"><button className={mode === 'live' ? 'active' : ''} aria-pressed={mode === 'live'} onClick={() => { reset(); setMode('live'); }}><Radio size={12} />Live project</button><button className={mode === 'demo' ? 'active' : ''} aria-pressed={mode === 'demo'} onClick={() => setMode('demo')}><FlaskConical size={12} />Demo</button></div>}</div></div>
+          <div className={`workspace-toolbar ${compact ? 'companion-toolbar' : ''}`}><span className={compact ? 'companion-brand' : 'eyebrow'}>{compact ? PRODUCT_NAME : 'CODEWATCH / OBSERVATORY'}</span><div className="workspace-controls"><DesktopControls preferences={preferences} onPreferencesChange={setPreferences} />{!compact && <div className="mode-switch" role="group" aria-label="Workspace mode"><button className={mode === 'live' ? 'active' : ''} aria-pressed={mode === 'live'} onClick={() => { reset(); setOpened(null); setMode('live'); }}><Radio size={12} />Live project</button><button className={mode === 'demo' ? 'active' : ''} aria-pressed={mode === 'demo'} onClick={() => setMode('demo')}><FlaskConical size={12} />Demo</button></div>}</div></div>
           {windowError && <div className="notice error-notice" role="alert">{windowError}</div>}
           {compact && error && <div className="notice error-notice" role="alert">{error}</div>}
           {mode === 'live' && <CompletionNotification notice={completion.notice} onDismiss={completion.dismiss} />}
+          {saved?.session && <SavedBanner session={saved.session} onClose={() => setOpened(null)} onWatch={() => { const session = saved.session!; setOpened(null); void monitor.watch(session.projectPath, session.agentName ?? ''); }} />}
           {(mode === 'live' || compact) && <ActivityFlow key={`flow-${state.runId ?? 'idle'}`} state={state} compact={compact} onSelectFile={(path) => void focusFile(path)} />}
           {compact && mode === 'live' && <PromptPanel key={`prompts-${state.runId ?? 'idle'}`} session={state.session} prompts={state.prompts} compact />}
           {!compact && <>
-          {mode === 'live' ? <ProjectConnection session={state.session} busy={monitor.busy} watch={monitor.watch} stop={monitor.stop} /> : <BuildHeader
+          {saved ? null : mode === 'live' ? <ProjectConnection session={state.session} busy={monitor.busy} watch={monitor.watch} stop={monitor.stop} /> : <BuildHeader
             prompt={prompt}
             setPrompt={setPrompt}
             connection={state.connection}
@@ -90,9 +95,10 @@ export default function App() {
               {mode === 'demo' && <button onClick={() => start(prompt)}>Try again</button>}
             </div>
           )}
-          {mode === 'live' && <PromptPanel key={`prompts-${state.runId ?? 'idle'}`} session={state.session} prompts={state.prompts} />}
-          {mode === 'live' && <IntegrationPanel />}
-          {mode === 'live' && <PhoneSharePanel watching={!!state.session?.watching} />}
+          {mode === 'live' && <PromptPanel key={`prompts-${state.runId ?? 'idle'}`} session={state.session} prompts={state.prompts} saved={!!saved} />}
+          {mode === 'live' && !saved && <HistoryPanel liveRun={state.session?.watching ? state.runId : null} onOpen={(session) => { setOpened(session); scrollTo({ top: 0 }); }} />}
+          {mode === 'live' && !saved && <IntegrationPanel />}
+          {mode === 'live' && !saved && <PhoneSharePanel watching={!!state.session?.watching} />}
           {state.connection === 'complete' && (
             <div className="notice success-notice" role="status">
               <CheckCircle2 size={16} />
@@ -106,7 +112,7 @@ export default function App() {
           <div className="section-label">
             <span>
               <span className={`status-dot ${live ? 'live-dot' : ''}`} />
-              {live
+              {saved ? 'SAVED SESSION' : live
                 ? mode === 'live' ? 'WATCHING FOR CHANGES' : 'BUILD IN PROGRESS'
                 : state.connection === 'complete'
                   ? 'BUILD COMPLETE'

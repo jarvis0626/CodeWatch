@@ -20,6 +20,10 @@ class StopRequest(Request):
     runId: str
 
 
+class HistoryPreference(Request):
+    saving: bool
+
+
 class AgentRequest(StopRequest):
     agentName: str = Field(default="External agent", min_length=1, max_length=100)
 

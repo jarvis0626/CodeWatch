@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Braces, Check, ChevronRight, Copy, FolderOpen, LoaderCircle, Plug, Radio, Square, Terminal } from 'lucide-react';
 import type { SessionInfo } from '../types/events';
 import { apiRequest } from '../hooks/useLiveEvents';
@@ -16,7 +16,9 @@ export function ProjectConnection({ session, busy, watch, stop }: Props) {
   const [choosing, setChoosing] = useState(false);
   const [folderError, setFolderError] = useState('');
   const disabled = busy || choosing;
-  useEffect(() => { if (session) { setPath(session.projectPath); setAgent(session.agentName ?? ''); } }, [session?.runId]);
+  // A session that arrives while someone is typing must not replace what they typed.
+  const typing = useRef(false);
+  useEffect(() => { if (session && !typing.current) { setPath(session.projectPath); setAgent(session.agentName ?? ''); } }, [session?.runId]);
   async function chooseFolder() {
     if (!window.codewatchDesktop || disabled) return;
     setChoosing(true);
@@ -24,6 +26,7 @@ export function ProjectConnection({ session, busy, watch, stop }: Props) {
     try {
       const folder = await window.codewatchDesktop.chooseFolder();
       if (folder) {
+        typing.current = false;
         setPath(folder);
         await watch(folder, agent);
       }
@@ -36,8 +39,8 @@ export function ProjectConnection({ session, busy, watch, stop }: Props) {
   return <section className="build-header" id="overview">
     <div className="breadcrumbs"><Braces size={14} /><span>Workspace</span><ChevronRight size={13} /><span className="breadcrumb-current">{session?.projectName ?? 'Connect a project'}</span></div>
     <div className="page-heading"><div><h1>Your code. The whole picture.</h1><p>Follow real changes, see the connections, and understand what your AI is building.</p></div><span className="simulation-badge real-badge"><Radio size={13} />{session?.watching ? 'Watching project' : 'Live project'}</span></div>
-    <form className="project-connect-form" onSubmit={(event) => { event.preventDefault(); if (!disabled && path.trim()) { setFolderError(''); watch(path.trim(), agent); } }}>
-      <div className="prompt-bar project-path"><label htmlFor="project-path"><FolderOpen size={17} /><span className="sr-only">Project folder</span></label><input id="project-path" value={path} onChange={(event) => setPath(event.target.value)} spellCheck={false} placeholder="Absolute project folder, e.g. D:\Projects\my-app" required disabled={disabled} />
+    <form className="project-connect-form" onSubmit={(event) => { event.preventDefault(); if (!disabled && path.trim()) { setFolderError(''); typing.current = false; watch(path.trim(), agent); } }}>
+      <div className="prompt-bar project-path"><label htmlFor="project-path"><FolderOpen size={17} /><span className="sr-only">Project folder</span></label><input id="project-path" value={path} onChange={(event) => { typing.current = true; setPath(event.target.value); }} spellCheck={false} placeholder="Absolute project folder, e.g. D:\Projects\my-app" required disabled={disabled} />
         {window.codewatchDesktop && <button className="button native-folder-button" type="button" onClick={() => void chooseFolder()} disabled={disabled}><FolderOpen size={14} />Choose folder</button>}
         {session?.watching && <button className="button reset-button" type="button" onClick={stop} disabled={disabled}><Square size={12} /><span>Stop watching</span></button>}
         <button className="button primary-button" type="submit" disabled={disabled || !path.trim()}>{disabled ? <LoaderCircle className="spin" size={14} /> : <Radio size={14} />}Watch project</button>

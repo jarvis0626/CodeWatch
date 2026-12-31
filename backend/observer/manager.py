@@ -5,6 +5,7 @@ import hashlib
 import logging
 from time import monotonic
 
+from backend.observer.history import HistoryError, SessionHistory
 from backend.observer.scanner import ProjectSnapshot, resolve_root, scan_project
 from backend.observer.session import ProjectSession, file_id
 
@@ -16,8 +17,12 @@ def edge_id(source: str, target: str, prefix: str = "import") -> str:
 
 
 class WatchManager:
-    def __init__(self, interval: float = 0.75):
+    def __init__(self, interval: float = 0.75, history: SessionHistory | None = None, save_interval: float = 5):
         self.interval = interval
+        self.history = history
+        self.save_interval = save_interval
+        self.saved_changes = 0
+        self.saved_at = 0.0
         self.current: ProjectSession | None = None
         self.task: asyncio.Task | None = None
         self.subscribers: set[asyncio.Queue] = set()
@@ -65,6 +70,7 @@ class WatchManager:
             self.current = session
             self.previous = None
             self.active_until.clear()
+            self.saved_changes, self.saved_at = 0, monotonic()
             self.publish(session.snapshot())
             session.emit(
                 "graph_node_added",
@@ -96,6 +102,18 @@ class WatchManager:
             self.current.prompts.signal()
             self.current.emit("agent_message", event_source="system", message="Project watcher stopped")
             self.publish({"kind": "session", "session": self.current.info()})
+            await self.save(self.current)
+
+    async def save(self, session: ProjectSession):
+        """Keep what happened so far. A full disk or a locked file must never stop the watcher."""
+        if not self.history or session.changes == self.saved_changes or not session.worth_saving():
+            return
+        changes, self.saved_at = session.changes, monotonic()
+        try:
+            await asyncio.to_thread(self.history.save, session.snapshot(), changes)
+            self.saved_changes = changes
+        except HistoryError:
+            pass  # logged there, and the history panel reports it
 
     async def stop(self, run_id: str):
         async with self.lock:
@@ -118,15 +136,19 @@ class WatchManager:
                 if self.current is not session:
                     return
                 self.apply_scan(session, snapshot)
+                if monotonic() - self.saved_at >= self.save_interval:
+                    await self.save(session)
         except asyncio.CancelledError:
             raise
         except Exception:
             logger.exception("Project observation failed")
             session.warnings = ["The project could not be scanned. Check directory access and reconnect."]
-        finally:
-            if session.watching:
-                session.watching = False
-                self.publish({"kind": "session", "session": session.info()})
+        # Only a watcher that ended by itself gets here; a cancelled one is finished by _stop.
+        if session.watching:
+            session.watching = False
+            session.prompts.signal()
+            self.publish({"kind": "session", "session": session.info()})
+        await self.save(session)
 
     def apply_scan(self, session: ProjectSession, snapshot: ProjectSnapshot, initial: bool = False):
         previous = self.previous.files if self.previous else {}

@@ -31,7 +31,7 @@ class PromptQueue:
 
     def state(self) -> dict:
         recent = self.last_wait is not None and self.clock() - self.last_wait < LISTENING_GRACE
-        return {"items": list(self.prompts), "listening": bool(self.waiting) or recent, "agentName": self.agent_name}
+        return {"items": [dict(prompt) for prompt in self.prompts], "listening": bool(self.waiting) or recent, "agentName": self.agent_name}
 
     def queued(self) -> list[dict]:
         return [prompt for prompt in self.prompts if prompt["status"] == "queued"]

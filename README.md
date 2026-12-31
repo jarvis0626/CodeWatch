@@ -91,9 +91,9 @@ For phone notifications, tap **Enable completion alerts** in the paired phone vi
 
 ## What CodeWatch does with your project
 
-CodeWatch watches supported files in the local folder you choose. It does not execute your project just because you select it. Prompts you type go only to the assistant connected on this computer; they are kept in memory and never shown in the phone view. File observation and the dashboard do not call an AI model; progress reports use your existing coding assistant.
+CodeWatch watches supported files in the local folder you choose. It does not execute your project just because you select it. Prompts you type go only to the assistant connected on this computer; they are never shown in the phone view. File observation and the dashboard do not call an AI model; progress reports use your existing coding assistant.
 
-CodeWatch does not read your assistant's private reasoning or automatically turn every chat message into a step. Task explanations and completion depend on the assistant sending reports. Session history is held in memory and is lost when the backend restarts. The app currently watches one local project at a time; remote/cloud workspace observation and native IDE interception are not included.
+CodeWatch does not read your assistant's private reasoning or automatically turn every chat message into a step. Task explanations and completion depend on the assistant sending reports. CodeWatch saves your sessions on this computer, so you can reopen them under **Earlier sessions** after closing the app. A saved session holds your prompts, the answers, events, and reported commands with their output, which can include anything a command printed. It never holds file contents. The newest 50 are kept. You can delete them there, or turn saving off. The app currently watches one local project at a time; remote/cloud workspace observation and native IDE interception are not included.
 
 ## Help and developer information
 

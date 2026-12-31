@@ -6,16 +6,18 @@ from pathlib import Path
 import sys
 
 import anyio
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from backend.integrations.config import ReportingMode, reporting_instructions
 from backend.observer import reports
+from backend.observer.history import HistoryError
 from backend.observer.manager import WatchManager
 from backend.observer.requests import (
     AgentRequest,
     CommandRequest,
     CompleteRequest,
+    HistoryPreference,
     ListenPreference,
     ProgressRequest,
     PromptReplyRequest,
@@ -112,6 +114,51 @@ def make_router(
             return await manager.stop(body.runId)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
+
+    async def from_history(action, *args):
+        if not manager.history:
+            raise HTTPException(404, "This server does not save sessions.")
+        try:
+            return await asyncio.to_thread(action, *args)
+        except HistoryError as exc:
+            raise HTTPException(500, str(exc)) from exc
+
+    def watched_run() -> str | None:
+        return manager.current.run_id if manager.current and manager.current.watching else None
+
+    @router.get("/api/history")
+    async def saved_sessions():
+        """Earlier sessions, newest first. The one being watched is on the dashboard already."""
+        if not manager.history:
+            return {"available": False, "saving": False, "sessions": []}
+        found = await from_history(manager.history.list)
+        return {"available": True, "saving": found["saving"],
+                "sessions": [item for item in found["sessions"] if item["runId"] != watched_run()]}
+
+    @router.get("/api/history/{run_id}")
+    async def saved_session(run_id: str):
+        data = await from_history(manager.history.get if manager.history else None, run_id)
+        if data is None:
+            raise HTTPException(404, "This session is no longer saved.")
+        return Response(data, media_type="application/json")
+
+    @router.post("/api/history/saving")
+    async def set_saving(body: HistoryPreference):
+        await from_history(manager.history.set_saving if manager.history else None, body.saving)
+        return {"saving": body.saving}
+
+    @router.post("/api/history/clear")
+    async def clear_history():
+        await from_history(manager.history.clear if manager.history else None, watched_run())
+        return {"cleared": True}
+
+    @router.post("/api/history/{run_id}/delete")
+    async def delete_session(run_id: str):
+        if run_id == watched_run():
+            raise HTTPException(409, "Stop watching this project before deleting its session.")
+        if not await from_history(manager.history.delete if manager.history else None, run_id):
+            raise HTTPException(404, "This session is no longer saved.")
+        return {"deleted": True}
 
     @router.get("/api/integrations")
     async def integrations():

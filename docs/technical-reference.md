@@ -46,7 +46,7 @@ Open **http://127.0.0.1:8000**. The project you watch can be a different reposit
 
 ### Start it again later
 
-Return to the CodeWatch folder and run the final `serve` command for your platform. Dependency installation and the frontend build are only needed on first setup or after relevant updates. Keep that terminal running; press **Ctrl+C** to stop the server. Sessions are held in memory, so reconnect the project after restarting.
+Return to the CodeWatch folder and run the final `serve` command for your platform. Dependency installation and the frontend build are only needed on first setup or after relevant updates. Keep that terminal running; press **Ctrl+C** to stop the server. Reconnect the project after restarting. Earlier sessions are kept in `~/.codewatch/history.db`; use `--history <file>` for another place or `--history ""` to turn this off.
 
 ### Optional short commands
 
@@ -147,7 +147,7 @@ For a custom port: `serve --port 8010`, and put `--server-url http://127.0.0.1:8
 - Automatic reconnect with a complete graph snapshot and retained test/command/stage results.
 - Stop/reconnect project controls. Closing a dashboard tab does not stop the watcher or other viewers.
 
-One project is active per CodeWatch server process. Selecting another project switches the shared session for all connected viewers. To observe projects independently, run separate servers on different ports. Runs are kept in memory until the server stops; persistent historical replay is not implemented.
+One project is active per CodeWatch server process. Selecting another project switches the shared session for all connected viewers. To observe projects independently, run separate servers on different ports. The running session lives in memory and is saved every few seconds; see [saved sessions](work-flow.md#session-history).
 
 ## Scanner coverage and limits
 
@@ -206,7 +206,7 @@ Sources are `filesystem`, `agent`, `command`, `system`, and `simulator`. A sourc
 | `WS /ws/live` | Shared session snapshots, events and heartbeats |
 | `WS /ws/build` | Isolated simulated demo |
 
-The live stream sends an initial `snapshot` containing session metadata, the last 500 events, up to 2,000 activity events for step evidence, retained outcomes/stage visits, and canonical nodes/edges; then `event` and `session` frames. Heartbeats arrive during quiet periods. Slow subscribers receive a fresh snapshot. History remains bounded and in memory.
+The live stream sends an initial `snapshot` containing session metadata, the last 500 events, up to 2,000 activity events for step evidence, retained outcomes/stage visits, and canonical nodes/edges; then `event` and `session` frames. Heartbeats arrive during quiet periods. Slow subscribers receive a fresh snapshot. The live history is bounded.
 
 For direct local scripts, report HTTP JSON using the same routes. Producers must use current run IDs and project-relative paths; traversal, linked paths and common secret paths are rejected. Command outcomes must follow a started invocation, and older test attempts are rejected.
 
@@ -243,6 +243,7 @@ backend/
     scanner.py              Bounded read-only source/import analysis
     manager.py              Watch lifecycle, diffs and subscribers
     session.py              Event history and canonical graph state
+    history.py              Saved sessions (SQLite)
     reports.py              Agent activity, relationships, commands and tests
     requests.py, routes.py  Producer API
   mcp_server.py             Official-SDK stdio integration
@@ -259,4 +260,4 @@ frontend/src/
 
 ## What is not automatic yet
 
-Native IDE-specific tool-call hooks, packaged marketplace extensions, intercepting every agent action, remote/cloud workspace observation, symbol-level control flow, runtime tracing, advanced language/alias resolution, multi-project tabs, durable session history, and permanent hosted dashboards. MCP and the event API are the extension points for adding those capabilities without coupling the graph to a particular model.
+Native IDE-specific tool-call hooks, packaged marketplace extensions, intercepting every agent action, remote/cloud workspace observation, symbol-level control flow, runtime tracing, advanced language/alias resolution, multi-project tabs, and permanent hosted dashboards. MCP and the event API are the extension points for adding those capabilities without coupling the graph to a particular model.
