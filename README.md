@@ -1,4 +1,4 @@
-# CodeWatch v1.0
+# CodeWatch v1.1
 
 **See what your AI coding assistant is working on, without scrolling through its chat.**
 
@@ -6,17 +6,17 @@ CodeWatch is a Windows app that stays beside your editor. It shows the current t
 
 ## Download for Windows
 
-Choose **one** option. The installer and portable EXE contain the same app, version **1.0.0**, for Windows x64. Sending prompts from the app is new in 1.1.0, which has no download yet; [run it from source](docs/technical-reference.md#start-locally).
+Choose **one** option. The installer and portable EXE contain the same app, version **1.1.0**, for Windows x64. Sending prompts from the app is new in this version.
 
 | Download | Which one should I choose? |
 | --- | --- |
-| **[Install CodeWatch](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-x64-setup.exe)** | **Recommended.** Run the setup wizard, then open CodeWatch from your Start menu. Uninstall it later through Windows Settings > Apps. |
-| **[Portable CodeWatch](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-x64-portable.exe)** | Keep the EXE in a folder and double-click it. No setup wizard is needed. The app creates its runtime files automatically when opened. |
-| **[Both downloads in one ZIP](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-Windows-x64.zip)** | Includes the installer, portable EXE, a short getting-started guide, and file checksums. Extract the ZIP, then choose one EXE. |
+| **[Install CodeWatch](https://github.com/jarvis0626/CodeWatch/releases/download/v1.1.0/CodeWatch-v1.1.0-x64-setup.exe)** | **Recommended.** Run the setup wizard, then open CodeWatch from your Start menu. Uninstall it later through Windows Settings > Apps. |
+| **[Portable CodeWatch](https://github.com/jarvis0626/CodeWatch/releases/download/v1.1.0/CodeWatch-v1.1.0-x64-portable.exe)** | Keep the EXE in a folder and double-click it. No setup wizard is needed. The app creates its runtime files automatically when opened. |
+| **[Both downloads in one ZIP](https://github.com/jarvis0626/CodeWatch/releases/download/v1.1.0/CodeWatch-v1.1.0-Windows-x64.zip)** | Includes the installer, portable EXE, a short getting-started guide, and file checksums. Extract the ZIP, then choose one EXE. |
 
 No Python, Node, Docker, or model API key is needed to run CodeWatch. The Windows builds are unsigned, so Windows may show a security prompt. Quit any older CodeWatch instance from its tray menu before opening a new version; there is no automatic updater.
 
-[All v1 downloads](https://github.com/jarvis0626/CodeWatch/releases/tag/V1.0) | [Verify a download](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/SHA256SUMS.txt) | [Run from source](docs/technical-reference.md#start-locally)
+[All 1.1.0 downloads](https://github.com/jarvis0626/CodeWatch/releases/tag/v1.1.0) | [Verify a download](https://github.com/jarvis0626/CodeWatch/releases/download/v1.1.0/SHA256SUMS.txt) | [Run from source](docs/technical-reference.md#start-locally)
 
 ## Get started in a few minutes
 

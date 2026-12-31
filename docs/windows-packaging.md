@@ -15,15 +15,15 @@ Durable replay and native vendor hooks remain separate work.
 
 ## Run the app
 
-Get the [V1.0 downloads](https://github.com/jarvis0626/CodeWatch/releases/tag/V1.0):
+Get the [1.1.0 downloads](https://github.com/jarvis0626/CodeWatch/releases/tag/v1.1.0):
 
 | Download | Use it when |
 | --- | --- |
-| [Installer](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-x64-setup.exe) | You want a setup wizard, a Start menu entry, and an entry in Windows Settings > Apps for uninstalling. |
-| [Portable EXE](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-x64-portable.exe) | You want to keep one EXE in a folder and double-click it. |
-| [Combined ZIP](https://github.com/jarvis0626/CodeWatch/releases/download/V1.0/CodeWatch-v1.0-Windows-x64.zip) | You want both EXEs, `START-HERE.txt`, and checksums together. Extract it and choose one EXE. |
+| [Installer](https://github.com/jarvis0626/CodeWatch/releases/download/v1.1.0/CodeWatch-v1.1.0-x64-setup.exe) | You want a setup wizard, a Start menu entry, and an entry in Windows Settings > Apps for uninstalling. |
+| [Portable EXE](https://github.com/jarvis0626/CodeWatch/releases/download/v1.1.0/CodeWatch-v1.1.0-x64-portable.exe) | You want to keep one EXE in a folder and double-click it. |
+| [Combined ZIP](https://github.com/jarvis0626/CodeWatch/releases/download/v1.1.0/CodeWatch-v1.1.0-Windows-x64.zip) | You want both EXEs, `START-HERE.txt`, and checksums together. Extract it and choose one EXE. |
 
-Both packages contain the same v1.0.0 Windows x64 app. In the app, click
+Both packages contain the same 1.1.0 Windows x64 app. In the app, click
 **Choose folder** to start watching and **Connect your AI** for connection settings.
 
 The portable EXE needs no installer; the setup wizard defaults to installing for
